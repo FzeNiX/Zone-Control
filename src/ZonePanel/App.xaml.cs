@@ -43,6 +43,7 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => PanelLog.Write("fatal: " + ex.ExceptionObject);
         var args = e.Args.Select(a => a.ToLowerInvariant()).ToList();
         var config = PanelConfig.Load();
+        Theme.Apply(args.IndexOf("--theme") is int ti && ti >= 0 && ti + 1 < args.Count ? args[ti + 1] : config.Theme);
         Loc.Init(args.IndexOf("--lang") is int li && li >= 0 && li + 1 < args.Count ? args[li + 1] : config.Language);
 
         int gi = args.IndexOf("--gyro-test");

@@ -45,6 +45,8 @@ public partial class MainWindow : Window
         _cfg = cfg;
         InitializeComponent();
         Loc.Apply(Root);
+        (Theme.Current == Theme.Oled ? ThemeOled : ThemeDark).IsChecked = true;
+        Theme.Changed += () => { if (_host != null) _host.CompositionTarget.BackgroundColor = Theme.ColorOf("Bg"); };
 
         TdpSlider.Minimum = cfg.TdpMin;
         TdpSlider.Maximum = cfg.TdpMax;
@@ -100,7 +102,7 @@ public partial class MainWindow : Window
         var content = (UIElement)Content;
         Content = null;
         _host = new HwndSource(p) { RootVisual = content };
-        _host.CompositionTarget.BackgroundColor = ((SolidColorBrush)FindResource("Bg")).Color;
+        _host.CompositionTarget.BackgroundColor = Theme.ColorOf("Bg");
         _host.AddHook(HostProc);
         _hwnd = _host.Handle;
     }
@@ -335,7 +337,8 @@ public partial class MainWindow : Window
         ((RadioButton)SrcGrid.Children[0]).IsChecked = true;
         foreach (var (token, label) in Targets)
         {
-            var t = new ToggleButton { Style = tile, Content = label, Tag = token, MinHeight = 34, FontSize = 12, Padding = new Thickness(1), Margin = new Thickness(2), Background = (Brush)FindResource("CardHi") };
+            var t = new ToggleButton { Style = tile, Content = label, Tag = token, MinHeight = 34, FontSize = 12, Padding = new Thickness(1), Margin = new Thickness(2) };
+            t.SetResourceReference(BackgroundProperty, "CardHi");
             t.Checked += (_, _) =>
             {
                 // Keep at most MaxTargets selected: the newest wins, the oldest is released.
@@ -357,7 +360,7 @@ public partial class MainWindow : Window
                 ? new ToggleButton { Style = tile }
                 : new RadioButton { Style = seg, GroupName = "gyroact" };
             t.Content = label; t.Tag = act; t.MinHeight = 34; t.FontSize = 13; t.Padding = new Thickness(1); t.Margin = new Thickness(2);
-            if (act.StartsWith("inv")) t.Background = (Brush)FindResource("CardHi");
+            if (act.StartsWith("inv")) t.SetResourceReference(BackgroundProperty, "CardHi");
             t.Checked += (_, _) => GyroOption_Changed(t);
             t.Unchecked += (_, _) => GyroOption_Changed(t);
             GyroActGrid.Children.Add(t);
@@ -884,6 +887,15 @@ public partial class MainWindow : Window
 
     private void Exit_Click(object sender, RoutedEventArgs e) => App.QuitByUser();
 
+    private void Theme_Checked(object sender, RoutedEventArgs e)
+    {
+        var name = sender == ThemeOled ? Theme.Oled : Theme.Dark;
+        if (name == Theme.Current) return; // initial check from the constructor
+        Theme.Apply(name);
+        _cfg.Theme = name;
+        _cfg.Save();
+    }
+
     private void Elevate_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -1023,7 +1035,7 @@ public partial class MainWindow : Window
         RootScale.ScaleX = RootScale.ScaleY = _cfg.UiScale;
         var work = Win32.PrimaryWorkArea();
         var size = new Size(_cfg.PhysicalWidth, heightPx ?? Math.Max(600, work.Bottom - work.Top));
-        RootHost.Background = (Brush)FindResource("Bg");
+        RootHost.SetResourceReference(Panel.BackgroundProperty, "Bg");
         RootHost.Measure(size);
         RootHost.Arrange(new Rect(size));
         RootHost.UpdateLayout();

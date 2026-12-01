@@ -1,0 +1,57 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace ZonePanel;
+
+/// <summary>
+/// Colour palettes. The XAML refers to these keys with DynamicResource, so <see cref="Apply"/> restyles open windows
+/// immediately. "oled" uses true black for the background (pixels off on the ZONE's OLED) and near-black cards.
+/// </summary>
+public static class Theme
+{
+    public const string Dark = "dark", Oled = "oled";
+
+    private static readonly Dictionary<string, Dictionary<string, Color>> Palettes = new()
+    {
+        [Dark] = new()
+        {
+            ["Bg"] = C(0x15, 0x17, 0x1C), ["Card"] = C(0x22, 0x25, 0x2D), ["CardHi"] = C(0x2D, 0x31, 0x3B),
+            ["Accent"] = C(0x3A, 0x9B, 0xFF), ["AccentDim"] = C(0x24, 0x50, 0x7F),
+            ["Fg"] = C(0xEC, 0xEE, 0xF1), ["Sub"] = C(0x9B, 0xA1, 0xAA), ["FocusRing"] = C(0xFF, 0xFF, 0xFF),
+            ["SliderTrack"] = C(0x45, 0x4A, 0x55), ["ScrollThumbBg"] = C(0x4A, 0x50, 0x5C), ["ScrollThumbHi"] = C(0x6A, 0x71, 0x7F),
+            ["ScrollTrack"] = C(0x22, 0x25, 0x2C),
+        },
+        [Oled] = new()
+        {
+            ["Bg"] = C(0x00, 0x00, 0x00), ["Card"] = C(0x0E, 0x0F, 0x12), ["CardHi"] = C(0x1A, 0x1C, 0x21),
+            ["Accent"] = C(0x3A, 0x9B, 0xFF), ["AccentDim"] = C(0x1B, 0x3E, 0x66),
+            ["Fg"] = C(0xF2, 0xF3, 0xF5), ["Sub"] = C(0x8C, 0x92, 0x9C), ["FocusRing"] = C(0xFF, 0xFF, 0xFF),
+            ["SliderTrack"] = C(0x2C, 0x2F, 0x36), ["ScrollThumbBg"] = C(0x33, 0x36, 0x3E), ["ScrollThumbHi"] = C(0x55, 0x5A, 0x66),
+            ["ScrollTrack"] = C(0x0E, 0x0F, 0x12),
+        },
+    };
+
+    public static string Current { get; private set; } = Dark;
+
+    public static string Normalize(string? name) => name?.ToLowerInvariant() == Oled ? Oled : Dark;
+
+    /// <summary>Replaces the palette brushes in the application resources.</summary>
+    public static void Apply(string? name)
+    {
+        Current = Normalize(name);
+        var res = Application.Current.Resources;
+        foreach (var (key, color) in Palettes[Current])
+        {
+            var b = new SolidColorBrush(color);
+            b.Freeze();
+            res[key] = b;
+        }
+        Changed?.Invoke();
+    }
+
+    public static Color ColorOf(string key) => ((SolidColorBrush)Application.Current.Resources[key]).Color;
+
+    public static event Action? Changed;
+
+    private static Color C(byte r, byte g, byte b) => System.Windows.Media.Color.FromRgb(r, g, b);
+}

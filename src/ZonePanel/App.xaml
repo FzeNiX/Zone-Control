@@ -11,10 +11,15 @@
     <SolidColorBrush x:Key="Fg" Color="#ECEEF1"/>
     <SolidColorBrush x:Key="Sub" Color="#9BA1AA"/>
     <SolidColorBrush x:Key="FocusRing" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SliderTrack" Color="#454A55"/>
+    <SolidColorBrush x:Key="ScrollThumbBg" Color="#4A505C"/>
+    <SolidColorBrush x:Key="ScrollThumbHi" Color="#6A717F"/>
+    <SolidColorBrush x:Key="ScrollTrack" Color="#22252C"/>
+    <!-- Colours are DynamicResource so Theme.Apply can swap the palette (dark / OLED) at runtime. -->
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <Style TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
       <Setter Property="FontSize" Value="15"/>
     </Style>
@@ -22,19 +27,19 @@
     <Style x:Key="Icon" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
       <Setter Property="FontSize" Value="20"/>
-      <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
     <Style x:Key="SectionTitle" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource Sub}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Sub}"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Margin" Value="4,16,0,6"/>
     </Style>
 
     <Style x:Key="CardBorder" TargetType="Border">
-      <Setter Property="Background" Value="{StaticResource Card}"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="14,10"/>
       <Setter Property="Margin" Value="0,0,0,7"/>
@@ -42,7 +47,7 @@
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Style.Triggers>
         <Trigger Property="IsKeyboardFocusWithin" Value="True">
-          <Setter Property="BorderBrush" Value="{StaticResource FocusRing}"/>
+          <Setter Property="BorderBrush" Value="{DynamicResource FocusRing}"/>
         </Trigger>
       </Style.Triggers>
     </Style>
@@ -50,8 +55,8 @@
     <!-- Toggle tile (Wi-Fi, BT, speaker, mic) and segmented choices (RadioButton derives from ToggleButton). -->
     <Style x:Key="TileBase" TargetType="ToggleButton">
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Foreground" Value="{StaticResource Fg}"/>
-      <Setter Property="Background" Value="{StaticResource Card}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="Margin" Value="4"/>
       <Setter Property="MinHeight" Value="64"/>
@@ -66,13 +71,13 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Accent}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Accent}"/>
               </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="b" Property="Opacity" Value="0.92"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource FocusRing}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource FocusRing}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="b" Property="Opacity" Value="0.4"/>
@@ -85,13 +90,13 @@
     <Style x:Key="Tile" TargetType="ToggleButton" BasedOn="{StaticResource TileBase}"/>
     <Style x:Key="Seg" TargetType="RadioButton" BasedOn="{StaticResource TileBase}">
       <Setter Property="MinHeight" Value="44"/>
-      <Setter Property="Background" Value="{StaticResource CardHi}"/>
+      <Setter Property="Background" Value="{DynamicResource CardHi}"/>
     </Style>
 
     <Style x:Key="Chip" TargetType="Button">
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Foreground" Value="{StaticResource Fg}"/>
-      <Setter Property="Background" Value="{StaticResource CardHi}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="Background" Value="{DynamicResource CardHi}"/>
       <Setter Property="Margin" Value="3"/>
       <Setter Property="MinHeight" Value="36"/>
       <Setter Property="FontSize" Value="15"/>
@@ -105,10 +110,10 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource AccentDim}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource AccentDim}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource FocusRing}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource FocusRing}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="b" Property="Opacity" Value="0.4"/>
@@ -125,7 +130,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Thumb">
-            <Ellipse Width="26" Height="26" Fill="{StaticResource Fg}" Stroke="{StaticResource Accent}" StrokeThickness="3"/>
+            <Ellipse Width="26" Height="26" Fill="{DynamicResource Fg}" Stroke="{DynamicResource Accent}" StrokeThickness="3"/>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
@@ -154,10 +159,10 @@
           <ControlTemplate TargetType="Slider">
             <Track x:Name="PART_Track">
               <Track.DecreaseRepeatButton>
-                <RepeatButton Style="{StaticResource TrackFill}" Background="{StaticResource Accent}" Command="Slider.DecreaseLarge"/>
+                <RepeatButton Style="{StaticResource TrackFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/>
               </Track.DecreaseRepeatButton>
               <Track.IncreaseRepeatButton>
-                <RepeatButton Style="{StaticResource TrackFill}" Background="#454A55" Command="Slider.IncreaseLarge"/>
+                <RepeatButton Style="{StaticResource TrackFill}" Background="{DynamicResource SliderTrack}" Command="Slider.IncreaseLarge"/>
               </Track.IncreaseRepeatButton>
               <Track.Thumb>
                 <Thumb Style="{StaticResource ThumbStyle}"/>
@@ -174,10 +179,10 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Thumb">
-            <Border x:Name="b" CornerRadius="4" Background="#4A505C"/>
+            <Border x:Name="b" CornerRadius="4" Background="{DynamicResource ScrollThumbBg}"/>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#6A717F"/></Trigger>
-              <Trigger Property="IsDragging" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Accent}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource ScrollThumbHi}"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Accent}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -199,7 +204,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ScrollBar">
-            <Border CornerRadius="4" Background="#22252C">
+            <Border CornerRadius="4" Background="{DynamicResource ScrollTrack}">
               <Track x:Name="PART_Track" IsDirectionReversed="True">
                 <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
                 <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
@@ -218,7 +223,7 @@
           <Setter Property="Template">
             <Setter.Value>
               <ControlTemplate TargetType="ScrollBar">
-                <Border CornerRadius="4" Background="#22252C">
+                <Border CornerRadius="4" Background="{DynamicResource ScrollTrack}">
                   <Track x:Name="PART_Track">
                     <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageLeftCommand"/></Track.DecreaseRepeatButton>
                     <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageRightCommand"/></Track.IncreaseRepeatButton>

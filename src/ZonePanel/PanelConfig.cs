@@ -28,6 +28,8 @@ public sealed class PanelConfig
     public bool Use24hClock { get; set; } = true;
     /// <summary>"auto" (Windows display language), "vi" or "en".</summary>
     public string Language { get; set; } = "auto";
+    /// <summary>"dark" or "oled" (true-black background).</summary>
+    public string Theme { get; set; } = "dark";
     /// <summary>Gyro aim: virtual pad + gyro on the right stick while L2 is held.</summary>
     public Gyro.GyroSettings Gyro { get; set; } = new();
     /// <summary>Controller shortcuts and the stats overlay.</summary>

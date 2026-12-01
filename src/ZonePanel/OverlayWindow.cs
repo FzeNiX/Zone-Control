@@ -37,12 +37,13 @@ internal sealed class OverlayWindow
         };
         _root = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(osd ? (byte)0xE0 : (byte)0xA8, 0x15, 0x17, 0x1C)),
+            Background = OverlayBg(osd),
             CornerRadius = new CornerRadius(osd ? 10 : 6),
             Padding = osd ? new Thickness(18, 8, 18, 8) : new Thickness(8, 3, 8, 3),
             Child = _text,
             IsHitTestVisible = false,
         };
+        Theme.Changed += () => _root.Background = OverlayBg(osd);
         _host = new HwndSource(new HwndSourceParameters("ZonePanelOverlay")
         {
             WindowStyle = WS_POPUP,
@@ -90,5 +91,11 @@ internal sealed class OverlayWindow
     {
         _hide.Stop();
         _host.Dispose();
+    }
+
+    private static Brush OverlayBg(bool osd)
+    {
+        var c = Theme.ColorOf("Bg");
+        return new SolidColorBrush(Color.FromArgb(osd ? (byte)0xE0 : (byte)0xA8, c.R, c.G, c.B));
     }
 }
