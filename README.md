@@ -116,7 +116,7 @@ again after editing):
 
 | Key | Meaning |
 |---|---|
-| `width`, `uiScale` | panel width in layout units and its own scale (physical width = width × uiScale; default 460 × 1.6) |
+| `width`, `uiScale` | panel width in layout units and its own scale (physical width = width × uiScale; default 460 × 1.76) |
 | `language` | `auto`, `en`, `vi` |
 | `tdpMin`, `tdpMax`, `tdpPresets` | TDP range and preset buttons (hard limit 8–30 W) |
 | `captureZotacKey` | swallow the ZOTAC button's key so other apps do not also react |

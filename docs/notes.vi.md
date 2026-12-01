@@ -247,7 +247,7 @@ Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
 
 - Bám mép phải màn hình chính, cao bằng vùng làm việc (trừ taskbar), luôn nằm trên, không hiện ở taskbar/Alt-Tab
   (WS_EX_TOOLWINDOW), ẩn khi bấm ra ngoài, Esc/B hoặc bấm lại nút ZOTAC.
-- **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.6). Rộng thật = `width` × `uiScale`
+- **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.76). Rộng thật = `width` × `uiScale`
   (mặc định 460 × 1.6 = 736 px). Windows để 150% hay 100% đều không ảnh hưởng.
 - Bốn tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng), **Hiệu năng** (chế độ nguồn, TDP, EPP, quạt,
   khôi phục), **Tay cầm** (rung, vùng chết tâm của 2 cần, bật/tắt gyro aim, đèn RGB, khôi phục, lưu vào tay cầm) và

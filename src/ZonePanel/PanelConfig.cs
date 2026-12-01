@@ -12,7 +12,7 @@ public sealed class PanelConfig
     /// The panel's own scale: 1 layout unit = UiScale physical pixels. Windows display scaling (150%) is ignored,
     /// so this alone decides how big the panel is. Physical width = Width × UiScale.
     /// </summary>
-    public double UiScale { get; set; } = 1.6;
+    public double UiScale { get; set; } = 1.76;
 
     [System.Text.Json.Serialization.JsonIgnore]
     public int PhysicalWidth => (int)Math.Round(Width * UiScale);
