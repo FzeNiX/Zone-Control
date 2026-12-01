@@ -23,6 +23,7 @@ src/ZoneCore/            thư viện lõi (net8.0-windows)
   State/RestoreStore     lưu giá trị GỐC trước lần ghi đầu tiên (JSON)
   ZoneSettings           đường ghi duy nhất: lưu giá trị gốc → ghi; Restore() trả lại
 src/zonectl/             CLI
+src/ZoneService/         service Windows (SYSTEM) giữ TDP, IPC named pipe (GĐ3)
 src/ZonePanel/           side panel WPF (GĐ1)
   Native/ZotacKeyHook    low-level keyboard hook cho nút ZOTAC (LCtrl+LWin+F18)
   Native/XInput          đọc tay cầm (xinput1_4) khi panel đang mở
@@ -72,6 +73,27 @@ Lưu ý:
   profile trong QuickSetting. Khởi động lại máy cũng trả về mặc định BIOS.
 - EPP đọc/ghi là giá trị trong power scheme; power mode overlay của Windows có thể còn điều chỉnh EPP thực tế.
 - Power mode overlay chỉ áp dụng khi plan là Balanced.
+
+## ZoneService (GĐ3)
+
+Service `ZoneControlService` (LocalSystem) sở hữu RyzenAdj và mở `\\.\pipe\ZoneControl` cho người dùng thường:
+
+- Panel và `zonectl tdp set <W>` tự đi qua service khi nó chạy → **panel không cần admin để đổi TDP**.
+- Service nhớ TDP mong muốn trong `%ProgramData%\ZoneControl\service.json`, áp lại lúc khởi động, sau sleep (power event)
+  và mỗi 10 s nếu giới hạn SMU bị đổi (enforce). `zonectl svc clear` hoặc "Khôi phục gốc" trong panel: thôi giữ TDP
+  và trả về giá trị trước khi service đổi lần đầu.
+- Mọi giá trị qua pipe đều bị ZoneCore kiểm tra (TDP 8–30 W). Log: `%ProgramData%\ZoneControl\service.log`.
+- Lệnh: `zonectl svc status`, `zonectl svc clear`, `zonectl tdp set 15` (qua service), `--direct` để bỏ qua service.
+- Chạy thử không cài: `zoneservice.exe --console` (PowerShell admin).
+- Cài/gỡ: `tools\install-service.ps1 -Source <thư mục publish>` (copy vào `C:\Program Files\ZoneControl\service`; service
+  SYSTEM không được chạy từ thư mục người dùng ghi được như `C:\Tools`), `tools\uninstall-service.ps1`.
+
+**Bài học (BSOD 0x93, 2026-12-01):** libryzenadj map bảng SMU qua `inpoutx64.sys` (2008), driver này giữ MỘT handle section
+chung. Service giữ bảng map lâu dài trong khi `zonectl` map/unmap song song → driver đóng nhầm handle → màn hình xanh
+`INVALID_KERNEL_HANDLE` (minidump: `inpoutx64.sys`, tiến trình `zoneservice.exe`). Sửa: `TdpController` giữ mutex
+toàn máy `Global\ZoneControl.RyzenAdj` suốt vòng đời và không bao giờ được giữ lâu (mở → dùng → đóng). Service ZOTAC
+(`ZotacHandheldDatabaseService`) cũng nạp libryzenadj bản cũ và không biết mutex này; các lần chạy song song với nó chưa gây
+lỗi, nhưng nên tắt nó khi GĐ3 thay thế đủ (quạt/chế độ tay cầm còn phụ thuộc nó).
 
 ## Cài đặt firmware tay cầm (GĐ2)
 
@@ -170,7 +192,8 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
   vẫn chạy cạnh service ZOTAC. QuickSetting gốc chưa bị tắt.
 - **GĐ2 (lõi, CLI, tab Tay cầm xong; chưa có map nút/profile/đường cong trong panel):** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
   RGB Spectra, deadzone, độ nhạy, rung, profile. Khi thử phải dừng `ZotacHandheldDatabaseService` để tránh tranh HID.
-- **GĐ3:** service riêng (chạy SYSTEM, IPC named pipe với overlay) thay `ZotacHandheldDatabaseService` +
-  `ZotacHandheldService`; áp profile theo game, tự áp lại TDP sau sleep/resume.
+- **GĐ3 (đang làm):** service riêng (SYSTEM, IPC named pipe). Xong: giữ TDP (áp lại lúc khởi động/sau sleep/khi bị đổi),
+  panel đổi TDP không cần admin. Còn: cài service trên máy, áp lại cài đặt tay cầm, profile theo game, rồi tắt
+  `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
 - **GĐ4 (khó):** quạt qua EC (port 0x4E/0x4F, ctrl 0x44A, duty 0x44B, tốc độ 0x476/0x477) bằng PawnIO thay WinRing0;
   map chuột/bàn phím; calibration/cập nhật firmware.
