@@ -98,6 +98,21 @@ Lâu dài (GĐ3) TDP sẽ do service riêng (SYSTEM) làm qua named pipe, panel 
 Lưu ý: hook của tiến trình quyền thường có thể không nhận phím khi cửa sổ đang focus là app chạy admin (UIPI);
 chạy panel bằng admin thì không bị.
 
+### Tắt QuickSetting gốc (đã làm trên máy 2026-12-01)
+
+`ZotacHandheldService` chỉ làm watchdog: cứ 5 s chạy lại `ZotacHandheldQuickSetting.exe` vào phiên người dùng
+(và nạp RyzenAdj/WinRing0). Đã chuyển nó sang Manual và dừng; `ZotacHandheldDatabaseService` vẫn chạy (HID, quạt, RGB).
+Không sửa/xoá file nào trong `C:\Program Files\Zotac\QuickSetting\` (QsScaleHook giữ nguyên).
+
+```powershell
+sc.exe config ZotacHandheldService start= demand
+Stop-Service ZotacHandheldService; Stop-Process -Name ZotacHandheldQuickSetting
+```
+Hoàn tác:
+```powershell
+sc.exe config ZotacHandheldService start= auto; Start-Service ZotacHandheldService
+```
+
 ## Thành phần bên thứ ba
 
 | Thành phần | Nguồn | License |
