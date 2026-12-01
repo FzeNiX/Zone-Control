@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         }
         TdpPresetGrid.Columns = Math.Max(1, cfg.TdpPresets.Length);
         BuildPadControls();
+        BuildMapControls();
 
         _tick.Tick += async (_, _) => await OnTick();
         _pad.Tick += (_, _) => PollGamepad();
@@ -170,17 +171,23 @@ public partial class MainWindow : Window
 
     private void FocusFirst()
     {
-        Control first = TabPerf.IsChecked == true ? PmEff : TabPad.IsChecked == true ? VibSlider : WifiBtn;
+        Control first = TabPerf.IsChecked == true ? PmEff : TabPad.IsChecked == true ? VibSlider
+            : TabMap.IsChecked == true ? (Control)SrcGrid.Children[0] : WifiBtn;
         Keyboard.Focus(first);
         Scroller.ScrollToTop();
     }
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if (BasicPage == null || PerfPage == null || PadPage == null) return; // during InitializeComponent
+        if (BasicPage == null || PerfPage == null || PadPage == null || MapPage == null) return; // during InitializeComponent
         BasicPage.Visibility = sender == TabBasic ? Visibility.Visible : Visibility.Collapsed;
         PerfPage.Visibility = sender == TabPerf ? Visibility.Visible : Visibility.Collapsed;
         PadPage.Visibility = sender == TabPad ? Visibility.Visible : Visibility.Collapsed;
+        MapPage.Visibility = sender == TabMap ? Visibility.Visible : Visibility.Collapsed;
+        // The map tab is taller than the screen and has no sliders, so it may scroll by touch; others must not
+        // (panning would steal the touch from slider thumbs).
+        Scroller.PanningMode = sender == TabMap ? PanningMode.VerticalOnly : PanningMode.None;
+        if (sender == TabMap && IsVisible) _ = LoadMapping();
         Scroller.ScrollToTop();
         if (sender == TabPad && IsVisible) _ = RefreshPad();
     }
@@ -188,7 +195,7 @@ public partial class MainWindow : Window
     /// <summary>LB/RB (or PageUp/PageDown): cycle tabs and focus the first item.</summary>
     private void SwitchTab(bool next)
     {
-        var tabs = new[] { TabBasic, TabPerf, TabPad };
+        var tabs = new[] { TabBasic, TabPerf, TabPad, TabMap };
         int i = Array.FindIndex(tabs, t => t.IsChecked == true);
         tabs[(i + (next ? 1 : tabs.Length - 1)) % tabs.Length].IsChecked = true;
         Dispatcher.BeginInvoke(FocusFirst, DispatcherPriority.Input);
@@ -246,6 +253,148 @@ public partial class MainWindow : Window
         }
     }
 
+    // ───────────────────────── button mapping tab ─────────────────────────
+
+    private static readonly (PadButton b, string label)[] Sources =
+    {
+        (PadButton.M1, "M1"), (PadButton.M2, "M2"), (PadButton.LB, "LB"), (PadButton.RB, "RB"),
+        (PadButton.LT, "LT"), (PadButton.RT, "RT"), (PadButton.A, "A"), (PadButton.B, "B"),
+        (PadButton.X, "X"), (PadButton.Y, "Y"), (PadButton.Up, "↑"), (PadButton.Down, "↓"),
+        (PadButton.Left, "←"), (PadButton.Right, "→"), (PadButton.LS, "LS"), (PadButton.RS, "RS"),
+        (PadButton.LTouchUp, "◧↑"), (PadButton.LTouchDown, "◧↓"), (PadButton.LTouchLeft, "◧←"), (PadButton.LTouchRight, "◧→"),
+        (PadButton.RTouchUp, "◨↑"), (PadButton.RTouchDown, "◨↓"), (PadButton.RTouchLeft, "◨←"), (PadButton.RTouchRight, "◨→"),
+    };
+
+    /// <summary>(token understood by ButtonMapping.Parse, label).</summary>
+    private static readonly (string token, string label)[] Targets =
+    {
+        ("a", "A"), ("b", "B"), ("x", "X"), ("y", "Y"), ("lb", "LB"), ("rb", "RB"), ("lt", "LT"), ("rt", "RT"),
+        ("up", "↑"), ("down", "↓"), ("left", "←"), ("right", "→"), ("ls", "LS"), ("rs", "RS"), ("lmb", "🖱L"), ("rmb", "🖱R"),
+        ("mmb", "🖱M"), ("wheelup", "🖱▲"), ("wheeldown", "🖱▼"), ("key:esc", "Esc"), ("key:enter", "Enter"), ("key:space", "Space"), ("key:tab", "Tab"), ("shift", "Shift"),
+        ("ctrl", "Ctrl"), ("alt", "Alt"), ("key:f", "F"), ("key:e", "E"), ("key:r", "R"), ("key:q", "Q"), ("key:m", "M"), ("key:i", "I"),
+    };
+
+    private PadButton _mapSource = PadButton.M1;
+
+    private void BuildMapControls()
+    {
+        var seg = (Style)FindResource("Seg");
+        var tile = (Style)FindResource("Tile");
+        foreach (var (b, label) in Sources)
+        {
+            var r = new RadioButton { Style = seg, GroupName = "src", Content = label, Tag = b, MinHeight = 34, FontSize = 13, Padding = new Thickness(1), Margin = new Thickness(2) };
+            r.Checked += (_, _) => { _mapSource = (PadButton)r.Tag; if (!_suppress) _ = LoadMapping(); };
+            SrcGrid.Children.Add(r);
+        }
+        ((RadioButton)SrcGrid.Children[0]).IsChecked = true;
+        foreach (var (token, label) in Targets)
+        {
+            var t = new ToggleButton { Style = tile, Content = label, Tag = token, MinHeight = 34, FontSize = 12, Padding = new Thickness(1), Margin = new Thickness(2), Background = (Brush)FindResource("CardHi") };
+            TgtGrid.Children.Add(t);
+        }
+        foreach (var (act, label) in new[] { ("LT", "L2"), ("RT", "R2"), ("LB", "L1"), ("RB", "R1"), ("always", L("Luôn")), ("invx", L("Đảo X")), ("invy", L("Đảo Y")) })
+        {
+            ToggleButton t = act.StartsWith("inv")
+                ? new ToggleButton { Style = tile }
+                : new RadioButton { Style = seg, GroupName = "gyroact" };
+            t.Content = label; t.Tag = act; t.MinHeight = 34; t.FontSize = 13; t.Padding = new Thickness(1); t.Margin = new Thickness(2);
+            if (act.StartsWith("inv")) t.Background = (Brush)FindResource("CardHi");
+            t.Checked += (_, _) => GyroOption_Changed(t);
+            t.Unchecked += (_, _) => GyroOption_Changed(t);
+            GyroActGrid.Children.Add(t);
+        }
+        LoadGyroOptions();
+    }
+
+    private async Task LoadMapping()
+    {
+        try
+        {
+            var m = await _hw.GetButtonMapAsync(_mapSource);
+            ShowMapping(m);
+        }
+        catch (Exception e) { MapCurrent.Text = L("Không đọc được tay cầm: ") + e.Message; }
+    }
+
+    private void ShowMapping(ButtonMapping m)
+    {
+        var tokens = m.Tokens.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (ToggleButton t in TgtGrid.Children) t.IsChecked = tokens.Contains((string)t.Tag);
+        var label = Sources.First(s => s.b == _mapSource).label;
+        MapCurrent.Text = $"{label} → {(m.IsEmpty ? L("(không làm gì)") : m.ToString())}" + (m.HasUnknownParts ? L(" · có phần chưa giải mã, Áp dụng sẽ thay thế") : "");
+    }
+
+    private void MapApply_Click(object sender, RoutedEventArgs e) => _ = Guard(async () =>
+    {
+        var tokens = TgtGrid.Children.OfType<ToggleButton>().Where(t => t.IsChecked == true).Select(t => (string)t.Tag).ToList();
+        var map = tokens.Count == 0 ? new ButtonMapping() : ButtonMapping.Parse(tokens);
+        await _hw.SetButtonMapAsync(_mapSource, map);
+        ShowMapping(await _hw.GetButtonMapAsync(_mapSource));
+        Status(L("Đã đổi nút (chưa lưu vào tay cầm)."));
+    });
+
+    private void MapDefault_Click(object sender, RoutedEventArgs e) => _ = Guard(async () =>
+    {
+        await _hw.ResetButtonMapAsync(_mapSource);
+        ShowMapping(await _hw.GetButtonMapAsync(_mapSource));
+    });
+
+    // ───────────────────────── gyro options (map tab) ─────────────────────────
+
+    private static double SensToDps(double s) => 600.0 / Math.Max(1, s);
+    private static double DpsToSens(double dps) => Math.Clamp(Math.Round(600.0 / Math.Max(1, dps)), 1, 20);
+
+    private void LoadGyroOptions()
+    {
+        bool prev = _suppress;
+        _suppress = true;
+        try
+        {
+            var g = _cfg.Gyro;
+            GyroSensText.Text = $"{DpsToSens(g.FullScaleDps):0}";
+            foreach (ToggleButton t in GyroActGrid.Children)
+            {
+                var tag = (string)t.Tag;
+                t.IsChecked = tag switch
+                {
+                    "invx" => g.InvertX,
+                    "invy" => g.InvertY,
+                    _ => string.Equals(tag, g.Activation, StringComparison.OrdinalIgnoreCase),
+                };
+            }
+        }
+        finally { _suppress = prev; }
+    }
+
+    private void GyroOption_Changed(ToggleButton t)
+    {
+        if (_suppress || GyroActGrid == null) return;
+        var tag = (string)t.Tag;
+        var g = _cfg.Gyro;
+        if (tag == "invx") g.InvertX = t.IsChecked == true;
+        else if (tag == "invy") g.InvertY = t.IsChecked == true;
+        else if (t.IsChecked == true) g.Activation = tag;
+        else return;
+        Debounce(GyroActGrid, 500, () => { _cfg.Save(); return Task.CompletedTask; }); // engine reads settings live
+        UpdateGyroText();
+    }
+
+    private void GyroSens_Click(object sender, RoutedEventArgs e)
+    {
+        double v = Math.Clamp(DpsToSens(_cfg.Gyro.FullScaleDps) + int.Parse((string)((Button)sender).Tag), 1, 20);
+        _cfg.Gyro.FullScaleDps = SensToDps(v);
+        GyroSensText.Text = $"{v:0}";
+        Debounce(GyroSensText, 500, () => { _cfg.Save(); return Task.CompletedTask; }); // engine reads it live
+    }
+
+    private void UpdateGyroText()
+    {
+        var a = _cfg.Gyro.Activation;
+        var name = a switch { "LT" => "L2", "RT" => "R2", "LB" => "L1", "RB" => "R1", _ => null };
+        if (GyroBtn.IsChecked == true)
+            GyroText.Text = name == null ? L("gyro luôn bật") : L("giữ {0} để ngắm bằng gyro", name);
+    }
+
     // ───────────────────────── gyro aim ─────────────────────────
 
     private Gyro.GyroAim? _gyro;
@@ -271,7 +420,8 @@ public partial class MainWindow : Window
         {
             await Task.Run(_gyro.Stop);
         }
-        GyroText.Text = on ? L("giữ {0} để ngắm bằng gyro", _cfg.Gyro.Activation == "LT" ? "L2" : _cfg.Gyro.Activation) : L("giữ L2 để ngắm bằng gyro");
+        GyroText.Text = L("giữ L2 để ngắm bằng gyro");
+        UpdateGyroText();
     }
 
     private void Gyro_Changed(object sender, RoutedEventArgs e)
@@ -769,6 +919,7 @@ public partial class MainWindow : Window
     /// <summary>Debug aid: renders the panel (with live data) to a PNG without showing a window.</summary>
     public async Task SnapshotAsync(string path, string? tab = null, int? heightPx = null)
     {
+        if (tab == "map") { TabMap.IsChecked = true; await LoadMapping(); }
         if (tab == "perf") TabPerf.IsChecked = true;
         if (tab == "pad") { TabPad.IsChecked = true; await RefreshPad(); }
         UpdateClock();

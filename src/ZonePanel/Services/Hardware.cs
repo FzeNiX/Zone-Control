@@ -168,6 +168,13 @@ public sealed class Hardware : IDisposable
 
     public Task SavePadAsync() => Pad(g => g.SaveConfig());
 
+    public Task<ButtonMapping> GetButtonMapAsync(PadButton b) => Run(() => WithPad(g => g.GetButtonMap(b)));
+
+    public Task SetButtonMapAsync(PadButton b, ButtonMapping m) => Pad(g => _settings.SetButtonMap(g, b, m));
+
+    /// <summary>Factory mapping for one button (original value is still kept for "restore").</summary>
+    public Task ResetButtonMapAsync(PadButton b) => Pad(g => _settings.SetButtonMap(g, b, ButtonMapping.Default(b)));
+
     public Task<IReadOnlyList<string>> RestorePadAsync()
     {
         // Restore opens its own handle; release ours first so they don't interleave.
@@ -179,7 +186,7 @@ public sealed class Hardware : IDisposable
             {
                 ZoneSettings.KeyHidVibration, ZoneSettings.KeyHidDeadzone, ZoneSettings.KeyHidLed,
                 ZoneSettings.KeyHidColors0, ZoneSettings.KeyHidColors1,
-            });
+            }.Concat(Enum.GetValues<PadButton>().Select(ZoneSettings.KeyHidMap)));
         });
     }
 

@@ -63,6 +63,30 @@ public sealed class ButtonMapping
     public bool IsEmpty => Raw.All(b => b == 0);
 
     /// <summary>
+    /// Factory mapping as read from the ZONE (fw 1.3.9.1): every controller button maps to itself, the right touchpad's
+    /// left/right edges click the left/right mouse button, M1/M2 and the other touchpad directions do nothing.
+    /// </summary>
+    public static ButtonMapping Default(PadButton b) => b switch
+    {
+        PadButton.RTouchLeft => Parse(new[] { "lmb" }),
+        PadButton.RTouchRight => Parse(new[] { "rmb" }),
+        PadButton.LB => Parse(new[] { "lb" }), PadButton.RB => Parse(new[] { "rb" }),
+        PadButton.LT => Parse(new[] { "lt" }), PadButton.RT => Parse(new[] { "rt" }),
+        PadButton.A => Parse(new[] { "a" }), PadButton.B => Parse(new[] { "b" }),
+        PadButton.X => Parse(new[] { "x" }), PadButton.Y => Parse(new[] { "y" }),
+        PadButton.Up => Parse(new[] { "up" }), PadButton.Down => Parse(new[] { "down" }),
+        PadButton.Left => Parse(new[] { "left" }), PadButton.Right => Parse(new[] { "right" }),
+        PadButton.LS => Parse(new[] { "ls" }), PadButton.RS => Parse(new[] { "rs" }),
+        _ => new ButtonMapping(),
+    };
+
+    /// <summary>The tokens of <see cref="ToString"/> (same spelling <see cref="Parse"/> accepts).</summary>
+    public IReadOnlyList<string> Tokens => IsEmpty ? Array.Empty<string>() : ToString().Split('+').Where(t => !t.StartsWith("raw:")).ToList();
+
+    /// <summary>True when the block holds fields this class does not decode (mouse movement, unknown bits).</summary>
+    public bool HasUnknownParts => ToString().Contains("raw:");
+
+    /// <summary>
     /// Builds a mapping from target names: controller buttons (a b x y lb rb lt rt up down left right ls rs),
     /// modifiers (ctrl shift alt win rctrl rshift ralt rwin), keys (a-z 0-9 f1-f12 enter esc space tab ... uparrow),
     /// mouse (lmb rmb mmb mb4 mb5 wheelup wheeldown). Prefix a name with "pad:" or "key:" when it is ambiguous

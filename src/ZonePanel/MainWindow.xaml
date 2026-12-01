@@ -24,10 +24,11 @@
       </Grid>
 
       <!-- Tabs: LB / RB on the gamepad -->
-      <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="13,0,13,6">
+      <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="13,0,13,6">
         <RadioButton x:Name="TabBasic" Style="{StaticResource Seg}" GroupName="tab" Content="Cơ bản" IsChecked="True" Checked="Tab_Checked"/>
         <RadioButton x:Name="TabPerf" Style="{StaticResource Seg}" GroupName="tab" Content="Hiệu năng" Checked="Tab_Checked"/>
         <RadioButton x:Name="TabPad" Style="{StaticResource Seg}" GroupName="tab" Content="Tay cầm" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabMap" Style="{StaticResource Seg}" GroupName="tab" Content="Nút" Checked="Tab_Checked"/>
       </UniformGrid>
 
       <!-- Status line -->
@@ -141,6 +142,43 @@
           </Border>
 
           <Button x:Name="RestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc (TDP · EPP · nguồn · quạt)" Click="Restore_Click" Margin="-3,0,-3,0"/>
+         </StackPanel>
+
+         <StackPanel x:Name="MapPage" Visibility="Collapsed">
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <TextBlock Text="Nút cần đổi" FontWeight="SemiBold" Margin="0,0,0,4"/>
+              <UniformGrid x:Name="SrcGrid" Columns="8" Margin="-2,0"/>
+              <TextBlock x:Name="MapCurrent" Text="" Foreground="{StaticResource Sub}" FontSize="12" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <TextBlock Text="Thành (chọn một hoặc nhiều)" FontWeight="SemiBold" Margin="0,0,0,4"/>
+              <UniformGrid x:Name="TgtGrid" Columns="8" Margin="-2,0"/>
+              <UniformGrid Columns="3" Margin="-3,6,-3,0">
+                <Button x:Name="MapApplyBtn" Style="{StaticResource Chip}" Content="Áp dụng" Click="MapApply_Click"/>
+                <Button x:Name="MapDefaultBtn" Style="{StaticResource Chip}" Content="Mặc định" Click="MapDefault_Click"/>
+                <Button x:Name="MapSaveBtn" Style="{StaticResource Chip}" Content="Lưu" Click="PadSave_Click"
+                        ToolTip="Lưu vào tay cầm (giữ sau khi tắt máy)"/>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <Grid>
+                <TextBlock Text="Gyro aim" FontWeight="SemiBold"/>
+                <TextBlock x:Name="GyroSensText" Text="--" HorizontalAlignment="Right"/>
+              </Grid>
+              <Grid Margin="0,4,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="70"/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Độ nhạy (1–20)" VerticalAlignment="Center" Foreground="{StaticResource Sub}"/>
+                <Button x:Name="GyroSensDown" Grid.Column="1" Style="{StaticResource Chip}" Content="−" Click="GyroSens_Click" Tag="-1"/>
+                <Button x:Name="GyroSensUp" Grid.Column="2" Style="{StaticResource Chip}" Content="+" Click="GyroSens_Click" Tag="1"/>
+              </Grid>
+              <UniformGrid x:Name="GyroActGrid" Columns="7" Margin="-2,2,-2,0"/>
+            </StackPanel>
+          </Border>
          </StackPanel>
 
          <StackPanel x:Name="PadPage" Visibility="Collapsed">

@@ -191,9 +191,11 @@ Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
   (WS_EX_TOOLWINDOW), ẩn khi bấm ra ngoài, Esc/B hoặc bấm lại nút ZOTAC.
 - **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.6). Rộng thật = `width` × `uiScale`
   (mặc định 460 × 1.6 = 736 px). Windows để 150% hay 100% đều không ảnh hưởng.
-- Ba tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng), **Hiệu năng** (chế độ nguồn, TDP, EPP, khôi phục) và
-  **Tay cầm** (rung, vùng chết tâm của 2 cần, hiệu ứng/độ sáng/tốc độ/màu đèn RGB, khôi phục, lưu vào tay cầm);
-  LB/RB hoặc PageUp/PageDown để chuyển. Ở 1.6× (tới khoảng 1.9×) mỗi tab vừa một màn hình 1080p, không phải cuộn.
+- Bốn tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng), **Hiệu năng** (chế độ nguồn, TDP, EPP, quạt,
+  khôi phục), **Tay cầm** (rung, vùng chết tâm của 2 cần, bật/tắt gyro aim, đèn RGB, khôi phục, lưu vào tay cầm) và
+  **Nút** (map nút: chọn nút nguồn → chọn một hay nhiều đích → Áp dụng / Mặc định / Lưu; chỉnh gyro: độ nhạy −/+,
+  nút kích hoạt L2/R2/L1/R1/Luôn, đảo X/Y — áp dụng ngay khi đang chạy). LB/RB hoặc PageUp/PageDown để chuyển tab.
+  Tab Nút dài hơn màn hình nên cuộn được bằng cảm ứng (các tab khác không cuộn để vuốt không đụng thanh trượt). Ở 1.6× (tới khoảng 1.9×) mỗi tab vừa một màn hình 1080p, không phải cuộn.
 - Nội dung: đồng hồ, pin, Wi-Fi, Bluetooth, tắt loa, tắt mic, độ sáng, âm lượng, chế độ nguồn Windows,
   TDP (slider + preset), EPP, "Khôi phục gốc" (TDP/EPP/chế độ nguồn về giá trị trước lần đổi đầu tiên), "Thoát panel".
 - Điều khiển: cảm ứng/chuột; bàn phím mũi tên/Enter/Space/Esc; tay cầm D-pad hoặc cần trái = di chuyển
@@ -262,5 +264,5 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
   `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
 - **GĐ4 (đang làm):** quạt qua EC + PawnIO xong (Auto/Fixed/Curve, có chốt an toàn); `ZotacHandheldDatabaseService` đã
   dừng (Manual) từ 2026-12-01. Còn: kiểm tra những gì service ZOTAC từng lo (chế độ tay cầm, touchpad/chuột, núm xoay)
-  và làm thay; map nút (xong ở firmware + CLI, còn giao diện); gyro aim (xong, cần chỉnh trên màn hình); đổi profile tay cầm; đường cong cần analog; thay libryzenadj/inpoutx64 bằng
+  và làm thay; map nút (firmware + CLI + tab Nút); gyro aim (xong, cần chỉnh trên màn hình); đổi profile tay cầm; đường cong cần analog; thay libryzenadj/inpoutx64 bằng
   module PawnIO RyzenSMU; calibration/cập nhật firmware (rủi ro cao, để cuối).

@@ -35,6 +35,15 @@ public static class Loc
         ["Khôi phục gốc (TDP · EPP · nguồn · quạt)"] = "Restore original (TDP · EPP · power · fan)",
         ["SMU: giới hạn {0} · đang dùng {1} W · {2} °C"] = "SMU: limit {0} · using {1} W · {2} °C",
         ["Đã đặt TDP {0} W"] = "TDP set to {0} W",
+        ["Nút"] = "Buttons", ["Nút cần đổi"] = "Button to remap", ["Thành (chọn một hoặc nhiều)"] = "Becomes (pick one or more)",
+        ["Chưa lưu vào tay cầm thì thay đổi mất khi tắt máy."] = "Changes not saved to the controller are lost at power-off.",
+        ["Lưu"] = "Save", ["Lưu vào tay cầm (giữ sau khi tắt máy)"] = "Save to the controller (kept after power-off)",
+        ["Độ nhạy (1–20)"] = "Sensitivity (1–20)",
+        ["Áp dụng"] = "Apply", ["Mặc định"] = "Default", ["Độ nhạy"] = "Sensitivity", ["Luôn"] = "Always",
+        ["Đảo X"] = "Inv X", ["Đảo Y"] = "Inv Y", ["(không làm gì)"] = "(nothing)",
+        [" · có phần chưa giải mã, Áp dụng sẽ thay thế"] = " · has undecoded parts, Apply replaces them",
+        ["Đã đổi nút (chưa lưu vào tay cầm)."] = "Button remapped (not saved to the controller yet).",
+        ["gyro luôn bật"] = "gyro always on",
         ["Bật"] = "On", ["giữ L2 để ngắm bằng gyro"] = "hold L2 to aim with gyro", ["giữ {0} để ngắm bằng gyro"] = "hold {0} to aim with gyro",
         ["Quạt"] = "Fan", ["Tự động"] = "Auto", ["Đường cong"] = "Curve", ["Cố định"] = "Fixed",
         ["{0} rpm · {1}% · {2} °C"] = "{0} rpm · {1}% · {2} °C",
@@ -85,6 +94,7 @@ public static class Loc
                 cc.Content = L(str);
                 break;
         }
+        if (root is FrameworkElement { ToolTip: string tip } fe) fe.ToolTip = L(tip);
         foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
             Apply(child);
     }
