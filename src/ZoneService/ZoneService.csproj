@@ -11,6 +11,7 @@
     <AssemblyName>zoneservice</AssemblyName>
     <RootNamespace>ZoneService</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

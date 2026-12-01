@@ -34,6 +34,7 @@ src/ZonePanel/           side panel WPF (GĐ1)
 tools/fetch-ryzenadj.ps1 tải libryzenadj chính thức vào native/ryzenadj (không commit)
 tools/fetch-pawnio-modules.ps1  tải module PawnIO đã ký (LpcIO.bin) vào native/pawnio (không commit)
 tools/install-service.ps1, uninstall-service.ps1
+tools/make-icon.py       vẽ icon (chữ Z nghiêng kiểu gaming) → assets/icon.png, icon.ico (16–256 px), icon-preview.png
 reference/               mã dịch ngược app ZOTAC — CHỈ để tra giao thức/hằng số, bị gitignore
 ```
 
