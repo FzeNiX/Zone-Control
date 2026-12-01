@@ -299,6 +299,18 @@ Bản sao lưu: `C:\Tools\_backup\ZOTAC-2026-12-02\` (thư mục Program Files Z
 service, log gỡ MSI). Hoàn tác: cài lại ZOTAC ONE từ trang hỗ trợ ZOTAC; nếu chỉ cần QsScaleHook/QuickSetting thì chép
 lại thư mục `QuickSetting` từ bản sao lưu.
 
+### Giới hạn sạc pin: đã dò, không có cách phần mềm (2026-12-02)
+
+- QuickSetting của ZOTAC không có tính năng này (`BatteryManager` chỉ đọc WMI).
+- ACPI (DSDT + 30 SSDT, lấy từ `HKLM\HARDWARE\ACPI`): không có `_BMC`/`_BMD`; WMI duy nhất là AMD AOD.
+- Vùng EC của BIOS `ECF2` = SystemMemory 0xFE800400, dài 0xFF, tức EC RAM 0x400–0x4FF (trùng địa chỉ dùng qua
+  0x4E/0x4F). Trường đáng chú ý: 0x484 B1DC (4200 mAh), 0x486 B1FV (mV), 0x488 B1FC, 0x48C B1ST (2 = đang sạc),
+  0x48D B1CR (mA), 0x48F B1RC, 0x491 B1VT (mV), 0x493 BPCN (%), 0x46A TBAT (°C), 0x467 CHGR, 0x4EE CHSH,
+  0x4EF BALT, 0x407 SHIP (ship mode, **không bao giờ ghi**).
+- CHSH/BALT/CHGR được đặt tên nhưng không method ACPI nào dùng. Đã thử ghi 80 vào CHSH rồi BALT, mỗi lần 30 s, khi
+  đang sạc ở 98%: giá trị giữ nguyên nhưng không ảnh hưởng tới trạng thái/dòng sạc; đã trả về 0.
+- Kết luận: cần ZOTAC thêm vào BIOS/EC. Ngoài ra chỉ còn cách dùng ổ cắm thông minh ngắt theo % pin.
+
 ## Thành phần bên thứ ba
 
 | Thành phần | Nguồn | License |
