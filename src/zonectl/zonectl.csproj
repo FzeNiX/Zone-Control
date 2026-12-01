@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AssemblyName>zonectl</AssemblyName>
+    <RootNamespace>ZoneCtl</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ZoneCore\ZoneCore.csproj" />
+  </ItemGroup>
+
+  <!-- RyzenAdj native files (fetched by tools/fetch-ryzenadj.ps1, not committed).
+       They must sit next to zonectl.exe: libryzenadj loads WinRing0x64.dll from the exe directory. -->
+  <ItemGroup>
+    <None Include="..\..\native\ryzenadj\*.dll;..\..\native\ryzenadj\*.sys;..\..\native\ryzenadj\LICENSE*"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+          Link="%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+
+</Project>

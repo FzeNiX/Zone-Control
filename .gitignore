@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+reference/
+native/
+artifacts/
