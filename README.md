@@ -120,7 +120,8 @@ Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
   không mở cùng lúc, và một phím giả (VK 0xFF) được gửi để nhả Win không mở Start menu.
 - Dòng lệnh: `zonepanel` (mở/hiện), `--hidden` (chạy ẩn), `--toggle`, `--exit`, `--snapshot file.png [--perf] [--height N]` (render ra ảnh, để debug).
 - Cấu hình `zonepanel.json` cạnh exe (tạo tự động lần đầu): `width`, `uiScale`, `side`, `tdpMin`, `tdpMax`, `tdpPresets`,
-  `captureZotacKey`, `hideOnDeactivate`, `gamepad`, `reapplyTdpOnResume`, `use24hClock`. Sửa xong thì thoát panel rồi mở lại.
+  `captureZotacKey`, `hideOnDeactivate`, `gamepad`, `reapplyTdpOnResume`, `use24hClock`,
+  `language` (`auto` = theo ngôn ngữ Windows, `vi`, `en`; thử nhanh bằng `zonepanel --lang en`). Sửa xong thì thoát panel rồi mở lại.
 
 **Quyền admin cho RyzenAdj:** panel chạy quyền thường (asInvoker). Mọi thứ trừ TDP chạy được không cần admin; mục TDP bị khoá
 và có nút "Mở lại với quyền admin" (hiện hộp UAC, bản thường tự thoát và nhường cho bản admin). Để khỏi bấm UAC mỗi lần:

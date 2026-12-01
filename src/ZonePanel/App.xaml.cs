@@ -30,11 +30,13 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var args = e.Args.Select(a => a.ToLowerInvariant()).ToList();
+        var config = PanelConfig.Load();
+        Loc.Init(args.IndexOf("--lang") is int li && li >= 0 && li + 1 < args.Count ? args[li + 1] : config.Language);
 
         int si = args.IndexOf("--snapshot");
         if (si >= 0 && si + 1 < e.Args.Length)
         {
-            var w = new MainWindow(PanelConfig.Load());
+            var w = new MainWindow(config);
             _ = w.SnapshotAsync(e.Args[si + 1], args.Contains("--perf") ? "perf" : args.Contains("--pad") ? "pad" : null,
                 args.IndexOf("--height") is int hi && hi >= 0 && hi + 1 < args.Count && int.TryParse(args[hi + 1], out int hp) ? hp : null).ContinueWith(_ => Dispatcher.Invoke(Quit));
             return;
@@ -59,7 +61,7 @@ public partial class App : Application
             catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
             {
                 // The running instance is elevated; a normal process cannot signal it.
-                MessageBox.Show("ZonePanel đang chạy với quyền admin. Hãy dùng nút ZOTAC hoặc chạy lệnh này với quyền admin.",
+                MessageBox.Show(Loc.L("ZonePanel đang chạy với quyền admin. Hãy dùng nút ZOTAC hoặc chạy lệnh này với quyền admin."),
                     "ZonePanel", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             Shutdown();
@@ -72,7 +74,6 @@ public partial class App : Application
         _toggleEvt = new EventWaitHandle(false, EventResetMode.AutoReset, Prefix + ".Toggle");
         _exitEvt = new EventWaitHandle(false, EventResetMode.AutoReset, Prefix + ".Exit");
 
-        var config = PanelConfig.Load();
         var win = new MainWindow(config);
         MainWindow = win;
         win.InitHidden();

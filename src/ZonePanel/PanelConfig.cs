@@ -26,6 +26,8 @@ public sealed class PanelConfig
     public bool Gamepad { get; set; } = true;
     public bool ReapplyTdpOnResume { get; set; } = true;
     public bool Use24hClock { get; set; } = true;
+    /// <summary>"auto" (Windows display language), "vi" or "en".</summary>
+    public string Language { get; set; } = "auto";
 
     public static string FilePath => Path.Combine(AppContext.BaseDirectory, "zonepanel.json");
 

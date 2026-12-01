@@ -16,6 +16,7 @@ using ZoneCore.Hid;
 using ZoneCore.Power;
 using ZonePanel.Native;
 using ZonePanel.Services;
+using static ZonePanel.Loc;
 
 namespace ZonePanel;
 
@@ -43,6 +44,7 @@ public partial class MainWindow : Window
     {
         _cfg = cfg;
         InitializeComponent();
+        Loc.Apply(Root);
 
         TdpSlider.Minimum = cfg.TdpMin;
         TdpSlider.Maximum = cfg.TdpMax;
@@ -88,7 +90,7 @@ public partial class MainWindow : Window
             _hook = new ZotacKeyHook(_cfg.CaptureZotacKey);
             _hook.Pressed += () => Dispatcher.BeginInvoke(TogglePanel);
         }
-        catch (Exception e) { Status("Không cài được hook phím ZOTAC: " + e.Message); }
+        catch (Exception e) { Status(L("Không cài được hook phím ZOTAC: ") + e.Message); }
 
         _ = _radios.InitAsync();
         AdminPanel.Visibility = Hardware.IsElevated ? Visibility.Collapsed : Visibility.Visible;
@@ -203,7 +205,7 @@ public partial class MainWindow : Window
         var chip = (Style)FindResource("Chip");
         foreach (var (fx, name) in Effects)
         {
-            var r = new RadioButton { Style = seg, GroupName = "fx", Content = name, Tag = fx, MinHeight = 38, FontSize = 13, Margin = new Thickness(2), Padding = new Thickness(1) };
+            var r = new RadioButton { Style = seg, GroupName = "fx", Content = L(name), Tag = fx, MinHeight = 38, FontSize = 13, Margin = new Thickness(2), Padding = new Thickness(1) };
             r.Checked += (_, _) => PadChange(r, () => _hw.SetLedAsync(null, (LightEffect)r.Tag, null));
             EffectGrid.Children.Add(r);
         }
@@ -215,7 +217,7 @@ public partial class MainWindow : Window
         }
         foreach (var (sp, name) in new[] { (LightSpeed.Slow, "Chậm"), (LightSpeed.Normal, "Vừa"), (LightSpeed.Fast, "Nhanh") })
         {
-            var r = new RadioButton { Style = seg, GroupName = "spd", Content = name, Tag = sp, MinHeight = 38, FontSize = 13, Margin = new Thickness(2), Padding = new Thickness(1) };
+            var r = new RadioButton { Style = seg, GroupName = "spd", Content = L(name), Tag = sp, MinHeight = 38, FontSize = 13, Margin = new Thickness(2), Padding = new Thickness(1) };
             r.Checked += (_, _) => PadChange(r, () => _hw.SetLedAsync(null, null, (LightSpeed)r.Tag));
             SpeedGrid.Children.Add(r);
         }
@@ -230,7 +232,7 @@ public partial class MainWindow : Window
             b.Click += (_, _) =>
             {
                 if (!_padReady) return;
-                _ = Guard(async () => { await _hw.SetLedColorAsync((Rgb)b.Tag); Status($"Màu đèn {b.Tag}"); await RefreshPad(); });
+                _ = Guard(async () => { await _hw.SetLedColorAsync((Rgb)b.Tag); Status(L("Màu đèn {0}", b.Tag)); await RefreshPad(); });
             };
             ColorGrid.Children.Add(b);
         }
@@ -249,7 +251,7 @@ public partial class MainWindow : Window
         try { snap = await _hw.ReadPadAsync(); }
         catch (Exception e)
         {
-            PadNote.Text = "Không đọc được tay cầm: " + e.Message;
+            PadNote.Text = L("Không đọc được tay cầm: ") + e.Message;
             return;
         }
         _suppress = true;
@@ -285,14 +287,14 @@ public partial class MainWindow : Window
     }
 
     private async void PadSave_Click(object sender, RoutedEventArgs e) =>
-        await Guard(async () => { await _hw.SavePadAsync(); Status("Đã lưu cài đặt vào tay cầm."); });
+        await Guard(async () => { await _hw.SavePadAsync(); Status(L("Đã lưu cài đặt vào tay cầm.")); });
 
     private async void PadRestore_Click(object sender, RoutedEventArgs e) =>
         await Guard(async () =>
         {
             var lines = await _hw.RestorePadAsync();
             var done = lines.Where(l => !l.EndsWith("nothing stored")).ToList();
-            Status(done.Count == 0 ? "Tay cầm: không có gì để khôi phục." : string.Join(" | ", done));
+            Status(done.Count == 0 ? L("Tay cầm: không có gì để khôi phục.") : string.Join(" | ", done));
             _userTouched.Clear();
             await RefreshPad();
         });
@@ -311,7 +313,7 @@ public partial class MainWindow : Window
     {
         var now = DateTime.Now;
         ClockText.Text = now.ToString(_cfg.Use24hClock ? "HH:mm" : "h:mm tt", CultureInfo.InvariantCulture);
-        DateText.Text = now.ToString("dddd, dd/MM", new CultureInfo("vi-VN"));
+        DateText.Text = now.ToString("dddd, dd/MM", Loc.Culture);
     }
 
     private bool RecentlyTouched(object control, double seconds = 2.5) =>
@@ -369,12 +371,12 @@ public partial class MainWindow : Window
                 }
                 var l = tdp.Limits;
                 string lim = l.Stapm == l.Fast && l.Fast == l.Slow ? $"{l.Stapm:0.#} W" : $"{l.Stapm:0.#}/{l.Fast:0.#}/{l.Slow:0.#} W";
-                TdpLiveText.Text = $"SMU: giới hạn {lim} · đang dùng {tdp.StapmValue:0.0} W · {tdp.TctlTemp:0} °C";
+                TdpLiveText.Text = L("SMU: giới hạn {0} · đang dùng {1} W · {2} °C", lim, $"{tdp.StapmValue:0.0}", $"{tdp.TctlTemp:0}");
             }
             else if (tdpErr != null)
             {
                 _tdpUnknown = true;
-                TdpLiveText.Text = Hardware.IsElevated ? tdpErr : "";
+                TdpLiveText.Text = Hardware.IsElevated ? L(tdpErr) : "";
                 TdpValueText.Text = "-- W";
             }
         }
@@ -477,7 +479,7 @@ public partial class MainWindow : Window
         if (_suppress || !_ready) return;
         Touch(WifiBtn);
         bool on = WifiBtn.IsChecked == true;
-        _ = Guard(async () => { if (!await _radios.SetWifiAsync(on)) Status("Windows từ chối đổi Wi-Fi."); });
+        _ = Guard(async () => { if (!await _radios.SetWifiAsync(on)) Status(L("Windows từ chối đổi Wi-Fi.")); });
     }
 
     private void Bt_Changed(object sender, RoutedEventArgs e)
@@ -485,7 +487,7 @@ public partial class MainWindow : Window
         if (_suppress || !_ready) return;
         Touch(BtBtn);
         bool on = BtBtn.IsChecked == true;
-        _ = Guard(async () => { if (!await _radios.SetBluetoothAsync(on)) Status("Windows từ chối đổi Bluetooth."); });
+        _ = Guard(async () => { if (!await _radios.SetBluetoothAsync(on)) Status(L("Windows từ chối đổi Bluetooth.")); });
     }
 
     private void PowerMode_Checked(object sender, RoutedEventArgs e)
@@ -524,7 +526,7 @@ public partial class MainWindow : Window
     {
         double w = TdpSlider.Value;
         await _hw.SetTdpAsync(w);
-        Status($"Đã đặt TDP {w:0.#} W");
+        Status(L("Đã đặt TDP {0} W", $"{w:0.#}"));
         await Refresh(full: true);
     }
 
@@ -533,7 +535,7 @@ public partial class MainWindow : Window
         await Guard(async () =>
         {
             var lines = await _hw.RestorePerformanceAsync();
-            Status(lines.Count == 0 ? "Không có gì để khôi phục." : string.Join(" | ", lines.Where(l => !l.EndsWith("nothing stored"))));
+            Status(lines.Count == 0 ? L("Không có gì để khôi phục.") : string.Join(" | ", lines.Where(l => !l.EndsWith("nothing stored"))));
             _userTouched.Clear();
             await Refresh(full: true);
         });
@@ -550,14 +552,14 @@ public partial class MainWindow : Window
             Process.Start(new ProcessStartInfo(exe, $"--wait-pid {Environment.ProcessId}") { UseShellExecute = true, Verb = "runas" });
             App.Quit();
         }
-        catch (Win32Exception) { Status("Đã huỷ yêu cầu quyền admin."); }
+        catch (Win32Exception) { Status(L("Đã huỷ yêu cầu quyền admin.")); }
     }
 
     private async void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
         if (e.Mode != PowerModes.Resume || !_cfg.ReapplyTdpOnResume || _hw.LastAppliedTdp is not double w) return;
         await Task.Delay(3000);
-        await Dispatcher.InvokeAsync(() => Guard(async () => { await _hw.SetTdpAsync(w); Status($"Áp lại TDP {w:0.#} W sau khi thức dậy"); }));
+        await Dispatcher.InvokeAsync(() => Guard(async () => { await _hw.SetTdpAsync(w); Status(L("Áp lại TDP {0} W sau khi thức dậy", $"{w:0.#}")); }));
     }
 
     // ───────────────────────── keyboard / gamepad navigation ─────────────────────────
