@@ -29,7 +29,13 @@ English and Vietnamese UI.
 | **Basic** | Wi-Fi, Bluetooth, speaker mute, mic mute, stats overlay toggle, brightness, volume, per-game profile |
 | **Performance** | Windows power mode, **TDP** 8–28 W (slider + presets), CPU EPP, **fan** (EC auto / temperature curve / fixed %) |
 | **Controller** | vibration strength, stick dead zone, gyro aim on/off, RGB lighting (effect, brightness, speed, colour), save to controller |
-| **Buttons** | remap the **back buttons M1/M2** to a controller button, key, mouse button/wheel or a combo of two; **dial** functions; **gyro aim** options. (All 24 buttons can be remapped with `zonectl hid map`.) |
+| **Buttons** | remap the **back buttons M1/M2** to a controller button, key, mouse button/wheel or a combo of two; **dial** functions; **gyro aim** options; opens the full-screen mapper |
+
+- **Full-screen mapper** — a drawing of the ZONE where every remappable control (24 buttons including both touchpads'
+  directions, plus the two dials) can be picked with the gamepad or by touch, then mapped to controller buttons,
+  mouse buttons/wheel, keys and key combos; *Default*, *Save to controller*, *Restore all*.
+
+  <img src="docs/images/mapper.png" width="720" alt="Full-screen button mapper">
 
 - **Gyro aim** — hold **L2** (configurable) and the gyro moves the right stick. The physical pad is mirrored to a
   virtual Xbox 360 pad (ViGEmBus) and hidden from games (HidHide); it is un-hidden automatically if the panel exits.

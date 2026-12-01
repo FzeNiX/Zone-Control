@@ -180,6 +180,15 @@ public sealed class Hardware : IDisposable
     /// <summary>Factory mapping for one button (original value is still kept for "restore").</summary>
     public Task ResetButtonMapAsync(PadButton b) => Pad(g => _settings.SetButtonMap(g, b, ButtonMapping.Default(b)));
 
+    /// <summary>Puts back every button mapping changed since it was first captured (mappings only).</summary>
+    public Task<IReadOnlyList<string>> RestoreMapsAsync() => Run<IReadOnlyList<string>>(() =>
+    {
+        _pad?.Dispose();
+        _pad = null;
+        return _settings.Restore(Enum.GetValues<PadButton>().Select(ZoneSettings.KeyHidMap))
+            .Where(l => !l.EndsWith("nothing stored")).ToList();
+    });
+
     public Task<IReadOnlyList<string>> RestorePadAsync()
     {
         // Restore opens its own handle; release ours first so they don't interleave.

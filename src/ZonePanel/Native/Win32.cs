@@ -57,6 +57,15 @@ internal static partial class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool BringWindowToTop(IntPtr hwnd);
 
+    /// <summary>Full bounds of the primary monitor, in physical pixels.</summary>
+    public static RECT PrimaryMonitor()
+    {
+        var mon = MonitorFromPoint(new POINT(), MONITOR_DEFAULTTOPRIMARY);
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        GetMonitorInfo(mon, ref mi);
+        return mi.rcMonitor;
+    }
+
     /// <summary>Work area (excludes taskbar) of the primary monitor, in physical pixels.</summary>
     public static RECT PrimaryWorkArea()
     {

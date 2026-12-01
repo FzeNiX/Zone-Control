@@ -390,6 +390,17 @@ public partial class MainWindow : Window
         MapCurrent.Text = $"{label} → {(m.IsEmpty ? L("(không làm gì)") : m.ToString())}" + (m.HasUnknownParts ? L(" · có phần chưa giải mã, Áp dụng sẽ thay thế") : "");
     }
 
+    private MapperWindow? _mapper;
+
+    /// <summary>Opens the full-screen mapping editor (the side panel hides meanwhile).</summary>
+    private void Mapper_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mapper != null) return;
+        HidePanel();
+        _mapper = new MapperWindow(_hw, _cfg, Osd, () => { _mapper = null; _ = LoadMapping(); });
+        _mapper.Show();
+    }
+
     private void MapApply_Click(object sender, RoutedEventArgs e) => _ = Guard(async () =>
     {
         var tokens = TgtGrid.Children.OfType<ToggleButton>().Where(t => t.IsChecked == true).Select(t => (string)t.Tag).ToList();
@@ -983,6 +994,21 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Debug aid: renders the panel (with live data) to a PNG without showing a window.</summary>
+    /// <summary>Debug aid: renders the full-screen mapper (1600×900 layout) to a PNG.</summary>
+    public async Task MapperSnapshotAsync(string path)
+    {
+        var root = MapperWindow.BuildForSnapshot(_hw, _cfg, out var w);
+        await w.LoadAsync();
+        var size = new Size(1600, 900);
+        root.Measure(size); root.Arrange(new Rect(size)); root.UpdateLayout();
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(1600, 900, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(root);
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var f = System.IO.File.Create(path);
+        enc.Save(f);
+    }
+
     public async Task SnapshotAsync(string path, string? tab = null, int? heightPx = null)
     {
         if (tab == "map") { TabMap.IsChecked = true; await LoadMapping(); }

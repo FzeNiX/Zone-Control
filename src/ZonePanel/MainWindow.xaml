@@ -181,6 +181,7 @@
                 <Button x:Name="MapSaveBtn" Style="{StaticResource Chip}" Content="Lưu" Click="PadSave_Click"
                         ToolTip="Lưu vào tay cầm (giữ sau khi tắt máy)"/>
               </UniformGrid>
+              <Button x:Name="MapperBtn" Style="{StaticResource Chip}" Content="Map đầy đủ (toàn màn hình)…" Click="Mapper_Click" Margin="-3,6,-3,0"/>
             </StackPanel>
           </Border>
           <Border Style="{StaticResource CardBorder}">

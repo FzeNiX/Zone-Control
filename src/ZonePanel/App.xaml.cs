@@ -83,6 +83,12 @@ public partial class App : Application
         }
 
         int si = args.IndexOf("--snapshot");
+        if (si >= 0 && si + 1 < e.Args.Length && args.Contains("--mapper"))
+        {
+            var mw = new MainWindow(config);
+            _ = mw.MapperSnapshotAsync(e.Args[si + 1]).ContinueWith(t => { if (t.Exception != null) Console.WriteLine(t.Exception); Dispatcher.Invoke(Quit); });
+            return;
+        }
         if (si >= 0 && si + 1 < e.Args.Length)
         {
             var w = new MainWindow(config);
