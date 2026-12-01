@@ -118,11 +118,19 @@ internal sealed class MapperWindow
     // ───────────────────────── device drawing ─────────────────────────
 
     private readonly TextBlock _summary = new() { FontSize = 16, TextWrapping = TextWrapping.Wrap, Width = 900, LineHeight = 24 };
+    private readonly Dictionary<PadButton, Ellipse> _dots = new();
+    private readonly Dictionary<string, (ToggleButton spot, TextBlock label)> _dialLabels = new();
+
+    private static readonly SolidColorBrush Line = new(Color.FromRgb(0xE4, 0xE8, 0xF2));
+    private static readonly SolidColorBrush LineDim = new(Color.FromArgb(0x90, 0xE4, 0xE8, 0xF2));
+    private static readonly SolidColorBrush Faint = new(Color.FromArgb(0x55, 0xE4, 0xE8, 0xF2));
+    private const double Stroke = 1.6; // in drawing units (scaled ×1.49 on the canvas)
 
     /// <summary>
-    /// Front view traced from a product photo of the ZONE: D-pad top-left with the left stick below-inside and the left
-    /// touchpad under it; ABXY top-right, right stick, right touchpad; the dials are the rings around the sticks;
-    /// small View/Menu/ZOTAC buttons are drawn but cannot be remapped by the firmware. M1/M2 sit on the back.
+    /// Line-art of the ZONE, traced from ZOTAC's own controller illustration (coordinates are those of a 640×291
+    /// reference drawing; the whole art canvas is scaled to the editor). D-pad top-left, left stick with its dial ring,
+    /// left touchpad, ZOTAC button; ABXY top-right, right stick and ring, right touchpad, "…"/home buttons; View/Menu
+    /// beside the screen. Hotspots are transparent shapes over the art and light up on hover, focus and selection.
     /// </summary>
     private Canvas BuildDevice()
     {
@@ -130,58 +138,111 @@ internal sealed class MapperWindow
         var hint = new TextBlock { Text = "Chọn nút cần đổi trên máy", FontSize = 22, Foreground = Sub };
         Canvas.SetLeft(hint, 40); Canvas.SetTop(hint, 24); c.Children.Add(hint);
 
-        var bodyFill = new SolidColorBrush(Color.FromRgb(0x2B, 0x2E, 0x35));
-        var edge = new SolidColorBrush(Color.FromRgb(0x44, 0x48, 0x52));
-        c.Children.Add(new Path
-        {
-            Fill = bodyFill, Stroke = edge, StrokeThickness = 3,
-            Data = Geometry.Parse("M 95,150 L 885,150 Q 935,150 942,200 L 958,560 Q 962,642 892,646 L 815,646 Q 768,646 748,604 L 732,566 L 248,566 L 232,604 Q 212,646 165,646 L 88,646 Q 18,642 22,560 L 38,200 Q 45,150 95,150 Z"),
-        });
-        // shoulder hints on the top edge
-        c.Children.Add(Deco(new Rectangle { Width = 150, Height = 10, RadiusX = 5, RadiusY = 5, Fill = edge }, 60, 145));
-        c.Children.Add(Deco(new Rectangle { Width = 150, Height = 10, RadiusX = 5, RadiusY = 5, Fill = edge }, 770, 145));
+        var art = new Canvas { Width = 640, Height = 300 };
+        var tg = new TransformGroup();
+        tg.Children.Add(new TranslateTransform(-18, -17));
+        tg.Children.Add(new ScaleTransform(1.49, 1.49));
+        tg.Children.Add(new TranslateTransform(40, 150));
+        art.RenderTransform = tg;
+        c.Children.Add(art);
+
+        // body: outer outline and an inner line along the top/shoulders
+        art.Children.Add(P("M 40,40 Q 45,22 70,20 L 125,17 Q 133,17 136,22 L 504,22 Q 507,17 515,17 L 570,20 Q 595,22 600,40 " +
+                           "L 612,95 Q 625,160 622,215 Q 618,262 600,270 Q 585,276 560,268 L 530,256 Q 515,250 505,250 L 135,250 " +
+                           "Q 125,250 110,256 L 80,268 Q 55,276 40,270 Q 22,262 18,215 Q 15,160 28,95 Z"));
+        art.Children.Add(P("M 34,96 Q 40,48 48,40 Q 56,28 74,27 L 124,24", dim: true));
+        art.Children.Add(P("M 606,96 Q 600,48 592,40 Q 584,28 566,27 L 516,24", dim: true));
+        art.Children.Add(P("M 28,110 Q 22,170 26,215 Q 30,255 50,262", dim: true));
+        art.Children.Add(P("M 612,110 Q 618,170 614,215 Q 610,255 590,262", dim: true));
         // screen
-        c.Children.Add(Deco(new Rectangle { Width = 560, Height = 316, RadiusX = 10, RadiusY = 10, Fill = new SolidColorBrush(Color.FromRgb(0x1C, 0x1F, 0x25)) }, 210, 168));
-        c.Children.Add(Deco(new Rectangle { Width = 528, Height = 290, Fill = new SolidColorBrush(Color.FromRgb(0x0A, 0x0B, 0x0E)) }, 226, 181));
-        var brand = new TextBlock { Text = "ZONE", FontSize = 40, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x2E, 0x33, 0x3D)) };
-        c.Children.Add(Deco(brand, 445, 300));
-        // small non-remappable buttons (View/Menu near the screen, ZOTAC and "…"/home at the bottom)
-        foreach (var (x, y, w, h) in new[] { (186.0, 205.0, 14.0, 34.0), (780.0, 205.0, 14.0, 34.0), (150.0, 504.0, 40.0, 20.0), (768.0, 514.0, 40.0, 20.0), (816.0, 514.0, 26.0, 20.0) })
-            c.Children.Add(Deco(new Rectangle { Width = w, Height = h, RadiusX = 6, RadiusY = 6, Fill = new SolidColorBrush(Color.FromRgb(0x22, 0x25, 0x2C)), Stroke = edge, StrokeThickness = 1.5 }, x, y));
+        art.Children.Add(R(133, 32, 373, 215, 7));
+        // View / Menu buttons and the small LEDs/buttons above them
+        art.Children.Add(P("M 118,56 L 126,54 L 126,80 L 118,82 Z"));
+        art.Children.Add(P("M 514,54 L 522,56 L 522,82 L 514,80 Z"));
+        art.Children.Add(E(122, 44, 2));
+        art.Children.Add(E(517, 44, 5)); art.Children.Add(E(517, 44, 2));
+        // ZOTAC button and the two bottom-right buttons (slanted)
+        art.Children.Add(P("M 92,221 L 126,221 L 126,229 L 98,229 Z"));
+        art.Children.Add(P("M 513,221 L 534,221 L 530,229 L 513,229 Z"));
+        art.Children.Add(P("M 538,221 L 560,221 L 560,229 L 534,229 Z"));
 
-        // shoulders, drawn above the top edge
-        Spot(c, PadButton.LT, "LT", 70, 70, 140, 34, round: false);
-        Spot(c, PadButton.LB, "LB", 80, 108, 120, 30, round: false);
-        Spot(c, PadButton.RT, "RT", 770, 70, 140, 34, round: false);
-        Spot(c, PadButton.RB, "RB", 780, 108, 120, 30, round: false);
+        // D-pad: rounded square with four arrows
+        art.Children.Add(P("M 44,57 Q 62,50 80,57 Q 87,75 80,93 Q 62,100 44,93 Q 37,75 44,57 Z"));
+        art.Children.Add(P("M 55,70 L 55,62 L 69,62 L 69,70 L 77,70 L 77,80 L 69,80 L 69,88 L 55,88 L 55,80 L 47,80 L 47,70 Z", dim: true));
 
-        // left: D-pad (top-left), stick with its dial ring, touchpad
-        Spot(c, PadButton.Up, "▲", 75, 166, 36, 38, round: false);
-        Spot(c, PadButton.Left, "◀", 37, 204, 38, 36, round: false);
-        Spot(c, PadButton.Right, "▶", 111, 204, 38, 36, round: false);
-        Spot(c, PadButton.Down, "▼", 75, 240, 36, 38, round: false);
-        DialSpot(c, "left", 100, 276, 104);
-        Spot(c, PadButton.LS, "LS", 123, 299, 58, 58, round: true);
-        Touchpad(c, 74, 388, left: true);
+        // sticks with their dial rings
+        foreach (var (cx, cy) in new[] { (97.0, 128.0), (537.0, 128.0) })
+        {
+            art.Children.Add(E(cx, cy, 26, dashed: true));
+            art.Children.Add(E(cx, cy, 21));
+            art.Children.Add(E(cx, cy, 14));
+            art.Children.Add(E(cx, cy, 9, dim: true));
+        }
+        // touchpads
+        art.Children.Add(R(67, 162, 60, 48, 4));
+        art.Children.Add(R(512, 162, 60, 48, 4));
+        // face buttons
+        foreach (var (cx, cy, l) in new[] { (575.0, 52.0, "Y"), (553.0, 74.0, "X"), (596.0, 74.0, "B"), (575.0, 96.0, "A") })
+        {
+            art.Children.Add(E(cx, cy, 9));
+            var t = new TextBlock { Text = l, FontSize = 9, Foreground = LineDim, IsHitTestVisible = false };
+            Canvas.SetLeft(t, cx - 3); Canvas.SetTop(t, cy - 6.5); art.Children.Add(t);
+        }
 
-        // right: ABXY (top-right), stick with its dial ring, touchpad
-        Spot(c, PadButton.Y, "Y", 846, 170, 40, 40, round: true);
-        Spot(c, PadButton.X, "X", 806, 208, 40, 40, round: true);
-        Spot(c, PadButton.B, "B", 886, 208, 40, 40, round: true);
-        Spot(c, PadButton.A, "A", 846, 246, 40, 40, round: true);
-        DialSpot(c, "right", 756, 286, 104);
-        Spot(c, PadButton.RS, "RS", 779, 309, 58, 58, round: true);
-        Touchpad(c, 766, 398, left: false);
+        // ── hotspots (drawing coordinates) ──
+        Spot(art, PadButton.LT, "LT", 40, -31, 78, 20, round: false, outline: true);
+        Spot(art, PadButton.LB, "LB", 46, -8, 66, 19, round: false, outline: true);
+        Spot(art, PadButton.RT, "RT", 522, -31, 78, 20, round: false, outline: true);
+        Spot(art, PadButton.RB, "RB", 528, -8, 66, 19, round: false, outline: true);
 
-        // back buttons
+        Spot(art, PadButton.Up, "", 55, 52, 14, 17, round: false);
+        Spot(art, PadButton.Down, "", 55, 81, 14, 17, round: false);
+        Spot(art, PadButton.Left, "", 39, 68, 17, 14, round: false);
+        Spot(art, PadButton.Right, "", 68, 68, 17, 14, round: false);
+
+        DialSpot(art, "left", 97, 128, 27);
+        Spot(art, PadButton.LS, "", 97 - 15, 128 - 15, 30, 30, round: true);
+        DialSpot(art, "right", 537, 128, 27);
+        Spot(art, PadButton.RS, "", 537 - 15, 128 - 15, 30, 30, round: true);
+
+        Spot(art, PadButton.Y, "", 565, 42, 20, 20, round: true);
+        Spot(art, PadButton.X, "", 543, 64, 20, 20, round: true);
+        Spot(art, PadButton.B, "", 586, 64, 20, 20, round: true);
+        Spot(art, PadButton.A, "", 565, 86, 20, 20, round: true);
+
+        Touchpad(art, 67, 162, left: true);
+        Touchpad(art, 512, 162, left: false);
+
+        // back buttons (not visible from the front)
         var back = new TextBlock { Text = "Mặt sau", FontSize = 18, Foreground = Sub };
-        c.Children.Add(Deco(back, 455, 668));
-        Spot(c, PadButton.M1, "M1", 300, 700, 150, 46, round: false, dashed: true);
-        Spot(c, PadButton.M2, "M2", 530, 700, 150, 46, round: false, dashed: true);
+        c.Children.Add(Deco(back, 455, 578));
+        Spot(c, PadButton.M1, "M1", 300, 610, 150, 46, round: false, outline: true, dashed: true);
+        Spot(c, PadButton.M2, "M2", 530, 610, 150, 46, round: false, outline: true, dashed: true);
 
         _summary.Foreground = Sub;
-        c.Children.Add(Deco(_summary, 40, 768));
+        c.Children.Add(Deco(_summary, 40, 690));
         return c;
+    }
+
+    private static Path P(string data, bool dim = false) => new()
+    {
+        Data = Geometry.Parse(data), Stroke = dim ? LineDim : Line, StrokeThickness = Stroke,
+        StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false,
+    };
+
+    private static Rectangle R(double x, double y, double w, double h, double r)
+    {
+        var rect = new Rectangle { Width = w, Height = h, RadiusX = r, RadiusY = r, Stroke = Line, StrokeThickness = Stroke, IsHitTestVisible = false };
+        Canvas.SetLeft(rect, x); Canvas.SetTop(rect, y);
+        return rect;
+    }
+
+    private static Ellipse E(double cx, double cy, double r, bool dim = false, bool dashed = false)
+    {
+        var e = new Ellipse { Width = 2 * r, Height = 2 * r, Stroke = dim ? LineDim : Line, StrokeThickness = Stroke, IsHitTestVisible = false };
+        if (dashed) { e.StrokeDashArray = new DoubleCollection { 1.2, 2.2 }; e.StrokeThickness = 2.2; }
+        Canvas.SetLeft(e, cx - r); Canvas.SetTop(e, cy - r);
+        return e;
     }
 
     private static UIElement Deco(FrameworkElement e, double x, double y)
@@ -193,24 +254,26 @@ internal sealed class MapperWindow
 
     private void Touchpad(Canvas c, double x, double y, bool left)
     {
-        c.Children.Add(Deco(new Rectangle { Width = 142, Height = 104, RadiusX = 14, RadiusY = 14, Fill = new SolidColorBrush(Color.FromRgb(0x24, 0x27, 0x2E)),
-            Stroke = new SolidColorBrush(Color.FromRgb(0x3A, 0x3E, 0x48)), StrokeThickness = 2 }, x, y));
         var (u, d, l, r) = left
             ? (PadButton.LTouchUp, PadButton.LTouchDown, PadButton.LTouchLeft, PadButton.LTouchRight)
             : (PadButton.RTouchUp, PadButton.RTouchDown, PadButton.RTouchLeft, PadButton.RTouchRight);
-        Spot(c, u, "▲", x + 51, y + 4, 40, 28, round: false);
-        Spot(c, d, "▼", x + 51, y + 72, 40, 28, round: false);
-        Spot(c, l, "◀", x + 4, y + 38, 32, 28, round: false);
-        Spot(c, r, "▶", x + 106, y + 38, 32, 28, round: false);
+        Spot(c, u, "", x + 18, y + 1, 24, 15, round: false);
+        Spot(c, d, "", x + 18, y + 32, 24, 15, round: false);
+        Spot(c, l, "", x + 1, y + 13, 17, 22, round: false);
+        Spot(c, r, "", x + 42, y + 13, 17, 22, round: false);
     }
 
-    private ControlTemplate SpotTemplate(bool round, bool dashed)
+    /// <summary>
+    /// Transparent hotspot over the art: outlined in the accent colour on hover/focus, filled when selected.
+    /// <paramref name="outline"/> draws a visible outline at rest (shoulders and back buttons, which the front view lacks).
+    /// </summary>
+    private ControlTemplate SpotTemplate(bool round, bool dashed, bool outline = false)
     {
         var shape = new FrameworkElementFactory(round ? typeof(Ellipse) : typeof(Rectangle), "s");
-        shape.SetValue(Shape.FillProperty, CardHi);
-        shape.SetValue(Shape.StrokeProperty, new SolidColorBrush(Color.FromRgb(0x50, 0x56, 0x63)));
-        shape.SetValue(Shape.StrokeThicknessProperty, 2.0);
-        if (!round) { shape.SetValue(Rectangle.RadiusXProperty, 8.0); shape.SetValue(Rectangle.RadiusYProperty, 8.0); }
+        shape.SetValue(Shape.FillProperty, new SolidColorBrush(Color.FromArgb(1, 0, 0, 0))); // hit-testable
+        shape.SetValue(Shape.StrokeProperty, outline ? (Brush)Line : Brushes.Transparent);
+        shape.SetValue(Shape.StrokeThicknessProperty, outline ? Stroke : 1.2);
+        if (!round) { shape.SetValue(Rectangle.RadiusXProperty, 3.0); shape.SetValue(Rectangle.RadiusYProperty, 3.0); }
         if (dashed) shape.SetValue(Shape.StrokeDashArrayProperty, new DoubleCollection { 3, 2 });
         var text = new FrameworkElementFactory(typeof(ContentPresenter));
         text.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -219,62 +282,54 @@ internal sealed class MapperWindow
         grid.AppendChild(shape);
         grid.AppendChild(text);
         var t = new ControlTemplate(typeof(ToggleButton)) { VisualTree = grid };
+        var accentFill = new SolidColorBrush(Color.FromArgb(0x70, 0x3A, 0x9B, 0xFF));
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Shape.StrokeProperty, Accent, "s"));
+        t.Triggers.Add(hover);
         var on = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        on.Setters.Add(new Setter(Shape.FillProperty, Accent, "s"));
+        on.Setters.Add(new Setter(Shape.FillProperty, accentFill, "s"));
+        on.Setters.Add(new Setter(Shape.StrokeProperty, Accent, "s"));
         t.Triggers.Add(on);
         var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
         focus.Setters.Add(new Setter(Shape.StrokeProperty, Brushes.White, "s"));
-        focus.Setters.Add(new Setter(Shape.StrokeThicknessProperty, 4.0, "s"));
+        focus.Setters.Add(new Setter(Shape.StrokeThicknessProperty, 2.0, "s"));
         t.Triggers.Add(focus);
         return t;
     }
 
-    private void Spot(Canvas c, PadButton b, string text, double x, double y, double w, double h, bool round, bool dashed = false)
+    private void Spot(Canvas c, PadButton b, string text, double x, double y, double w, double h, bool round, bool outline = false, bool dashed = false)
     {
+        bool small = c.Width < 700; // the art canvas (drawing units, scaled up)
         var spot = new ToggleButton
         {
-            Template = SpotTemplate(round, dashed), Width = w, Height = h, Content = text, Foreground = Fg,
-            FontSize = Math.Min(18, h * 0.48), FontWeight = FontWeights.SemiBold, FocusVisualStyle = null, Tag = b, Cursor = Cursors.Hand,
-            ToolTip = Name(b),
+            Template = SpotTemplate(round, dashed, outline), Width = w, Height = h, Content = text,
+            Foreground = outline ? Line : Faint, FontSize = small ? 8 : 18, FontWeight = FontWeights.SemiBold,
+            FocusVisualStyle = null, Tag = b, Cursor = Cursors.Hand, ToolTip = Name(b),
         };
         spot.Click += (_, _) => Select(b);
         Canvas.SetLeft(spot, x); Canvas.SetTop(spot, y);
         c.Children.Add(spot);
-        // "changed" marker: small accent dot on the control's top-right corner
-        var dot = new Ellipse { Width = 12, Height = 12, Fill = Accent, Stroke = Brushes.White, StrokeThickness = 1.5, Visibility = Visibility.Collapsed };
-        c.Children.Add(Deco(dot, x + w - 8, y - 4));
+        double d = small ? 6 : 12;
+        var dot = new Ellipse { Width = d, Height = d, Fill = Accent, Stroke = Brushes.White, StrokeThickness = small ? 0.8 : 1.5, Visibility = Visibility.Collapsed };
+        c.Children.Add(Deco(dot, x + w - d * 0.6, y - d * 0.4));
         _spots[b] = (spot, new TextBlock());
         _dots[b] = dot;
     }
 
-    private readonly Dictionary<PadButton, Ellipse> _dots = new();
-
-    /// <summary>The dial is the ring around a stick; the ring is a hotspot behind the stick's own hotspot.</summary>
-    private void DialSpot(Canvas c, string side, double x, double y, double d)
+    /// <summary>The dial is the ring around a stick; its hotspot sits behind the stick's own hotspot.</summary>
+    private void DialSpot(Canvas c, string side, double cx, double cy, double r)
     {
         var ring = new ToggleButton
         {
-            Template = SpotTemplate(true, false), Width = d, Height = d, Content = "", Foreground = Fg,
+            Template = SpotTemplate(true, false), Width = 2 * r, Height = 2 * r, Content = "",
             FocusVisualStyle = null, Tag = "dial-" + side, Cursor = Cursors.Hand,
             ToolTip = side == "left" ? L("Núm xoay trái") : L("Núm xoay phải"),
         };
         ring.Click += (_, _) => SelectDial(side);
-        Canvas.SetLeft(ring, x); Canvas.SetTop(ring, y);
+        Canvas.SetLeft(ring, cx - r); Canvas.SetTop(ring, cy - r);
         c.Children.Add(ring);
-        // ticks around the ring so it reads as a dial
-        for (int i = 0; i < 12; i++)
-        {
-            double a = i * Math.PI / 6, rOut = d / 2 - 3, rIn = d / 2 - 9, cx = x + d / 2, cy = y + d / 2;
-            c.Children.Add(Deco(new Line
-            {
-                X1 = cx + rIn * Math.Cos(a), Y1 = cy + rIn * Math.Sin(a), X2 = cx + rOut * Math.Cos(a), Y2 = cy + rOut * Math.Sin(a),
-                Stroke = new SolidColorBrush(Color.FromRgb(0x5A, 0x60, 0x6D)), StrokeThickness = 2,
-            }, 0, 0));
-        }
         _dialLabels[side] = (ring, new TextBlock());
     }
-
-    private readonly Dictionary<string, (ToggleButton spot, TextBlock label)> _dialLabels = new();
 
     private static readonly (string mode, string label)[] DialModes =
     {
