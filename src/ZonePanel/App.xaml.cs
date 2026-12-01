@@ -44,6 +44,15 @@ public partial class App : Application
             return;
         }
 
+        int hk = args.IndexOf("--hotkey-test");
+        if (hk >= 0)
+        {
+            var w = new MainWindow(config);
+            _ = w.HotkeyTest(args.Skip(hk + 1).TakeWhile(x => !x.StartsWith("--")))
+                .ContinueWith(t => { if (t.Exception != null) Console.WriteLine("error: " + t.Exception.InnerException?.Message); Console.Out.Flush(); Dispatcher.Invoke(Quit); });
+            return;
+        }
+
         if (args.Contains("--profile-test"))
         {
             var w = new MainWindow(config);

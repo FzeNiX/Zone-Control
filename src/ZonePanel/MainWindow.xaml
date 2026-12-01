@@ -39,7 +39,7 @@
         <StackPanel Margin="16,4,16,8">
          <StackPanel x:Name="BasicPage">
 
-          <UniformGrid Columns="4" Margin="-4,0,-4,8">
+          <UniformGrid Columns="5" Margin="-4,0,-4,8">
             <ToggleButton x:Name="WifiBtn" Style="{StaticResource Tile}" Checked="Wifi_Changed" Unchecked="Wifi_Changed">
               <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE701;" HorizontalAlignment="Center"/>
                 <TextBlock Text="Wi-Fi" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
@@ -55,6 +55,10 @@
             <ToggleButton x:Name="MicMuteBtn" Style="{StaticResource Tile}" Checked="MicMute_Changed" Unchecked="MicMute_Changed">
               <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xEC54;" HorizontalAlignment="Center"/>
                 <TextBlock Text="Tắt mic" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="OverlayBtn" Style="{StaticResource Tile}" Checked="Overlay_Changed" Unchecked="Overlay_Changed">
+              <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" HorizontalAlignment="Center"/>
+                <TextBlock Text="Overlay" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
             </ToggleButton>
           </UniformGrid>
 

@@ -96,6 +96,7 @@ public partial class MainWindow : Window
         _ = _radios.InitAsync();
         InitGyro();
         InitProfiles();
+        InitHotkeys();
         UpdateTdpAvailability();
     }
 
@@ -948,6 +949,7 @@ public partial class MainWindow : Window
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _hook?.Dispose();
+        StopHotkeys();
         _gyro?.Dispose();
         _hw.Dispose();
     }

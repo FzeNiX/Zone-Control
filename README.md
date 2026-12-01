@@ -148,6 +148,18 @@ module `LpcIO.bin` (slot 1 = 0x4E/0x4F) — không cần WinRing0. Mỗi chuỗi
   `zonectl ec dump 440 64` (hex dump chỉ đọc).
 - Đã thử trên máy: 40 % ≈ 2200 rpm, 60 % ≈ 3100 rpm, 70 % ≈ 3500 rpm, 0 % quạt dừng; dừng service → EC tự động lại.
 
+## Phím tắt tay cầm, OSD, overlay
+
+Giữ **View (Back)** rồi bấm: **LB/RB** TDP −/+1 W · **D-pad ↑/↓** độ sáng ±10 · **←/→** âm lượng ±10 · **Y** bật/tắt gyro aim ·
+**X** bật/tắt overlay. Mỗi lần hiện OSD 1,5 s ở giữa phía trên (xuyên chuột, không lấy focus). Panel đọc tay cầm 25 Hz
+ở nền, tạm nghỉ khi panel đang mở. Lưu ý: game vẫn thấy các nút này (trừ khi đang chạy gyro aim).
+Overlay (ô "Overlay" ở tab Cơ bản hoặc View+X): một dòng góc trái trên — TDP (công suất thật), nhiệt CPU, quạt, pin %/W,
+giờ; chưa có FPS (cần PresentMon/ETW). Cấu hình `zonepanel.json` → `hotkeys`: `enabled`, `modifier` (back/start/guide/
+ls/rs), `tdpStep`, `brightnessStep`, `volumeStep`, `overlayOnStart`. Thử không màn hình: `zonepanel --hotkey-test tdp+ vol-`.
+
+Giới hạn sạc pin: **không làm** — app ZOTAC không có tính năng này và không có địa chỉ EC nào được ghi lại; ghi mò vào EC
+có thể làm hỏng việc sạc.
+
 ## Hồ sơ theo game
 
 Thẻ "Hồ sơ game" ở tab Cơ bản. Panel xem cửa sổ đang ở trên cùng mỗi 2 s (bỏ qua Explorer, Steam, trình duyệt, chính

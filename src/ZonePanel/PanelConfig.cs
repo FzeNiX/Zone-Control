@@ -30,6 +30,8 @@ public sealed class PanelConfig
     public string Language { get; set; } = "auto";
     /// <summary>Gyro aim: virtual pad + gyro on the right stick while L2 is held.</summary>
     public Gyro.GyroSettings Gyro { get; set; } = new();
+    /// <summary>Controller shortcuts and the stats overlay.</summary>
+    public HotkeySettings Hotkeys { get; set; } = new();
 
     private static readonly JsonSerializerOptions WriteOpts = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
