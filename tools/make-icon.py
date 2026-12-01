@@ -2,8 +2,8 @@
 
     python tools/make-icon.py
 
-Drawn at 1024 px with Pillow, then downsampled; the .ico holds 16–256 px frames (small frames drop the glow and
-speed lines so the Z stays crisp).
+Drawn at 1024 px with Pillow, then downsampled; the .ico holds 16–256 px frames (small frames drop the glow so
+the Z stays crisp).
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
@@ -23,7 +23,7 @@ def skew(points, k=0.22, cy=512):
 
 def z_polygon():
     # Upright Z with chamfered outer corners (coordinates on a 1024 canvas), then slanted.
-    l, r, t, b = 330, 754, 250, 774
+    l, r, t, b = 300, 724, 250, 774   # centred: the slant is symmetric around y = 512
     bar = 112            # bar thickness
     c = 46               # chamfer size
     pts = [
@@ -79,16 +79,6 @@ def draw(detail=True):
         glow_col = Image.new("RGBA", (S, S), ACCENT_B + (0,))
         glow_col.putalpha(glow.point(lambda v: int(v * 0.55)))
         img.alpha_composite(glow_col)
-
-        # speed lines on the left, slanted like the Z
-        lines = Image.new("L", (S, S), 0)
-        ld = ImageDraw.Draw(lines)
-        for i, (y, length) in enumerate([(430, 110), (512, 150), (594, 90)]):
-            x1 = 290 - (i % 2) * 24
-            ld.polygon(skew([(x1 - length, y - 14), (x1, y - 14), (x1, y + 14), (x1 - length, y + 14)]), fill=255)
-        lines_col = gradient((S, S), (40, 90, 200), ACCENT_A).convert("RGBA")
-        lines_col.putalpha(lines.point(lambda v: int(v * 0.8)))
-        img.alpha_composite(lines_col)
 
     # the Z itself: gradient fill + light top edge
     zfill = gradient((S, S), ACCENT_A, ACCENT_B).convert("RGBA")
