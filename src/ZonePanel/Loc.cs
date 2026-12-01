@@ -70,6 +70,7 @@ public static class Loc
         ["Xoay lên = tăng, xoay xuống = giảm. Chọn chức năng:"] = "Turn up = increase, down = decrease. Function:",
         ["Độ sáng"] = "Brightness", ["Âm lượng"] = "Volume", ["Cuộn chuột"] = "Mouse wheel", ["Đèn RGB"] = "RGB lighting",
         ["Đã đổi chức năng núm xoay."] = "Dial function changed.", ["Đã khôi phục {0} nút."] = "Restored {0} button(s).",
+        ["Mọi nút đang như mặc định."] = "All controls are at their defaults.", ["Đã đổi: "] = "Changed: ",
         ["Bật"] = "On", ["giữ L2 để ngắm bằng gyro"] = "hold L2 to aim with gyro", ["giữ {0} để ngắm bằng gyro"] = "hold {0} to aim with gyro",
         ["Quạt"] = "Fan", ["Tự động"] = "Auto", ["Đường cong"] = "Curve", ["Cố định"] = "Fixed",
         ["{0} rpm · {1}% · {2} °C"] = "{0} rpm · {1}% · {2} °C",
