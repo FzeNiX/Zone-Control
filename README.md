@@ -125,6 +125,18 @@ module `LpcIO.bin` (slot 1 = 0x4E/0x4F) — không cần WinRing0. Mỗi chuỗi
   `zonectl ec dump 440 64` (hex dump chỉ đọc).
 - Đã thử trên máy: 40 % ≈ 2200 rpm, 60 % ≈ 3100 rpm, 70 % ≈ 3500 rpm, 0 % quạt dừng; dừng service → EC tự động lại.
 
+## Hồ sơ theo game
+
+Thẻ "Hồ sơ game" ở tab Cơ bản. Panel xem cửa sổ đang ở trên cùng mỗi 2 s (bỏ qua Explorer, Steam, trình duyệt, chính
+panel…). Chỉnh TDP/chế độ nguồn/EPP/quạt/gyro/map nút trong game rồi bấm **Lưu cho game này** → `profiles.json` cạnh
+panel (theo tên exe, ví dụ `eldenring.exe`; map nút lưu nguyên khối firmware, chỉ những nút khác mặc định).
+
+- Game có hồ sơ lên trên cùng → panel ghi lại giá trị hiện tại của đúng những mục hồ sơ đặt (gồm cả "service chưa giữ
+  TDP"), rồi áp hồ sơ. Alt-Tab ra ngoài vẫn giữ; game thoát → trả lại các giá trị đó.
+- Khi lưu hồ sơ lúc game đang chạy, "trạng thái trước" là trạng thái lúc panel thấy game lần đầu.
+- Thử không cần màn hình: `zonepanel --profile-test` (Notepad đóng vai game: TDP 12 W, quạt 40 %, M1 → F; đóng Notepad →
+  về lại đúng như trước — đã thử trên máy).
+
 ## Gyro aim (giữ L2 → gyro điều khiển cần phải)
 
 Cần **ViGEmBus** (tay cầm Xbox 360 ảo) và **HidHide** (giấu tay cầm thật khỏi game) của Nefarius — đã cài trên máy
@@ -264,5 +276,5 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
   `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
 - **GĐ4 (đang làm):** quạt qua EC + PawnIO xong (Auto/Fixed/Curve, có chốt an toàn); `ZotacHandheldDatabaseService` đã
   dừng (Manual) từ 2026-12-01. Còn: kiểm tra những gì service ZOTAC từng lo (chế độ tay cầm, touchpad/chuột, núm xoay)
-  và làm thay; map nút (firmware + CLI + tab Nút); gyro aim (xong, cần chỉnh trên màn hình); đổi profile tay cầm; đường cong cần analog; thay libryzenadj/inpoutx64 bằng
+  và làm thay; map nút (firmware + CLI + tab Nút); gyro aim (xong, cần chỉnh trên màn hình); hồ sơ theo game (xong); đổi profile tay cầm; đường cong cần analog; thay libryzenadj/inpoutx64 bằng
   module PawnIO RyzenSMU; calibration/cập nhật firmware (rủi ro cao, để cuối).

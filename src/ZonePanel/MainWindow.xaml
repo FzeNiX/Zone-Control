@@ -78,6 +78,21 @@
             </Grid>
           </Border>
 
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <Grid>
+                <TextBlock Text="Hồ sơ game" FontWeight="SemiBold"/>
+                <TextBlock x:Name="GameText" Text="" Foreground="{StaticResource Sub}" FontSize="13" HorizontalAlignment="Right"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+              </Grid>
+              <TextBlock x:Name="GameProfileText" Text="" Foreground="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              <UniformGrid Columns="2" Margin="-3,6,-3,0">
+                <Button x:Name="GameSaveBtn" Style="{StaticResource Chip}" Content="Lưu cho game này" Click="GameSave_Click"/>
+                <Button x:Name="GameDelBtn" Style="{StaticResource Chip}" Content="Xoá hồ sơ" Click="GameDelete_Click"/>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+
           <Button x:Name="ExitBtn" Style="{StaticResource Chip}" Content="Thoát panel" Click="Exit_Click" Margin="-3,8,-3,0"/>
          </StackPanel>
 

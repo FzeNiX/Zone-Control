@@ -53,6 +53,11 @@ public sealed class Hardware : IDisposable
     public FanReading? LastFan { get; private set; }
     /// <summary>"Auto" / "Fixed" / "Curve" from ZoneService, null without it.</summary>
     public string? LastFanMode { get; private set; }
+    /// <summary>TDP ZoneService keeps applied (null = not managing), from the last status call.</summary>
+    public double? LastDesiredTdp { get; private set; }
+
+    /// <summary>ZoneService stops managing TDP and puts back the limit from before it first changed it.</summary>
+    public Task ClearTdpAsync() => Run(() => { ServiceClient.CallChecked(new ServiceRequest("tdp.clear")); });
     public int? LastFanFixedDuty { get; private set; }
 
     public Task SetFanAsync(string mode, int? duty) => Run(() =>
@@ -69,7 +74,7 @@ public sealed class Hardware : IDisposable
             try
             {
                 var r = ServiceClient.CallChecked(new ServiceRequest("status"));
-                LastFan = r.Fan; LastFanMode = r.FanMode; LastFanFixedDuty = r.FanFixedDuty;
+                LastFan = r.Fan; LastFanMode = r.FanMode; LastFanFixedDuty = r.FanFixedDuty; LastDesiredTdp = r.DesiredTdp;
                 return (r.Tdp, null);
             }
             catch (ZoneException e) { if (!IsElevated) return (null, e.Message); }

@@ -44,6 +44,23 @@ public partial class App : Application
             return;
         }
 
+        if (args.Contains("--profile-test"))
+        {
+            var w = new MainWindow(config);
+            var p = new ZonePanel.Services.GameProfile
+            {
+                Tdp = 12, FanMode = "Fixed", FanDuty = 40,
+                Buttons = new() { ["M1"] = Convert.ToHexString(ZoneCore.Hid.ButtonMapping.Parse(new[] { "key:f" }).Raw) },
+            };
+            System.Diagnostics.Process? np = null;
+            _ = w.ProfileSelfTest("notepad.exe", p,
+                async () => { np = System.Diagnostics.Process.Start("notepad.exe"); await Task.Delay(1500); Console.WriteLine("notepad started"); },
+                async () => { foreach (var x in System.Diagnostics.Process.GetProcessesByName("notepad")) x.Kill(); await Task.Delay(500); Console.WriteLine("notepad killed"); },
+                Console.WriteLine)
+              .ContinueWith(t => { if (t.Exception != null) Console.WriteLine("error: " + t.Exception.InnerException?.Message); Console.Out.Flush(); Dispatcher.Invoke(Quit); });
+            return;
+        }
+
         int si = args.IndexOf("--snapshot");
         if (si >= 0 && si + 1 < e.Args.Length)
         {

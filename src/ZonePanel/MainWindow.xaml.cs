@@ -95,6 +95,7 @@ public partial class MainWindow : Window
 
         _ = _radios.InitAsync();
         InitGyro();
+        InitProfiles();
         UpdateTdpAvailability();
     }
 
