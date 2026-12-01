@@ -55,6 +55,8 @@ public sealed class ButtonMapping
             ("leftarrow", 0x50), ("downarrow", 0x51), ("uparrow", 0x52), ("numlock", 0x53), ("menu", 0x65),
         }) d[n] = u;
         for (int i = 1; i <= 12; i++) d["f" + i] = (byte)(0x3A + i - 1);
+        // F13-F24: no physical key on most keyboards, handy as free hotkeys for back buttons
+        for (int i = 13; i <= 24; i++) d["f" + i] = (byte)(0x68 + i - 13);
         return d;
     }
 

@@ -316,6 +316,7 @@ public partial class MainWindow : Window
         ("up", "↑"), ("down", "↓"), ("left", "←"), ("right", "→"), ("ls", "LS"), ("rs", "RS"), ("lmb", "🖱L"), ("rmb", "🖱R"),
         ("mmb", "🖱M"), ("wheelup", "🖱▲"), ("wheeldown", "🖱▼"), ("key:esc", "Esc"), ("key:enter", "Enter"), ("key:space", "Space"), ("key:tab", "Tab"), ("shift", "Shift"),
         ("ctrl", "Ctrl"), ("alt", "Alt"), ("key:f", "F"), ("key:e", "E"), ("key:r", "R"), ("key:q", "Q"), ("key:m", "M"), ("key:i", "I"),
+        ("key:f13", "F13"), ("key:f14", "F14"), ("key:f15", "F15"), ("key:f16", "F16"), ("key:f17", "F17"), ("key:f18", "F18"), ("key:f19", "F19"), ("key:f20", "F20"),
     };
 
     private PadButton _mapSource = PadButton.M1;

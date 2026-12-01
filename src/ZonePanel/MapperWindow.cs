@@ -341,6 +341,7 @@ internal sealed class MapperWindow
         ("Phím bổ trợ", new[] { ("ctrl","Ctrl"),("shift","Shift"),("alt","Alt"),("win","Win") }),
         ("Phím", "esc enter space tab backspace uparrow downarrow leftarrow rightarrow q w e r t y u i o p a s d f g h j k l z x c v b n m 1 2 3 4 5 6 7 8 9 0 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12"
             .Split(' ').Select(k => ("key:" + k, k switch { "uparrow" => "↑", "downarrow" => "↓", "leftarrow" => "←", "rightarrow" => "→", _ => k.Length == 1 ? k.ToUpperInvariant() : char.ToUpperInvariant(k[0]) + k[1..] })).ToArray()),
+        ("Phím ảo", Enumerable.Range(13, 12).Select(n => ($"key:f{n}", $"F{n}")).ToArray()),
     };
 
     private FrameworkElement BuildPicker()

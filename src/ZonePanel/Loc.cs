@@ -62,7 +62,7 @@ public static class Loc
         ["Chọn nút cần đổi trên máy"] = "Pick a control on the device", ["Mặt sau"] = "Back",
         ["Đang đọc map từ tay cầm…"] = "Reading the mapping from the controller…",
         ["Nút {0}"] = "Button {0}", ["Hiện tại: {0}"] = "Now: {0}",
-        ["Tay cầm"] = "Controller", ["Chuột"] = "Mouse", ["Phím bổ trợ"] = "Modifiers", ["Phím"] = "Keys",
+        ["Tay cầm"] = "Controller", ["Chuột"] = "Mouse", ["Phím bổ trợ"] = "Modifiers", ["Phím"] = "Keys", ["Phím ảo"] = "Virtual keys (F13–F24)",
         ["Chuột trái"] = "Left click", ["Chuột phải"] = "Right click", ["Chuột giữa"] = "Middle click",
         ["Chuột 4"] = "Mouse 4", ["Chuột 5"] = "Mouse 5", ["Cuộn lên"] = "Wheel up", ["Cuộn xuống"] = "Wheel down",
         ["Khôi phục tất cả"] = "Restore all", ["Đóng"] = "Close",
