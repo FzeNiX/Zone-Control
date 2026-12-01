@@ -37,7 +37,7 @@
       <Setter Property="Background" Value="{StaticResource Card}"/>
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="14,10"/>
-      <Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Margin" Value="0,0,0,7"/>
       <Setter Property="BorderThickness" Value="2"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Style.Triggers>
@@ -93,7 +93,7 @@
       <Setter Property="Foreground" Value="{StaticResource Fg}"/>
       <Setter Property="Background" Value="{StaticResource CardHi}"/>
       <Setter Property="Margin" Value="3"/>
-      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="MinHeight" Value="36"/>
       <Setter Property="FontSize" Value="15"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
@@ -147,7 +147,7 @@
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="IsMoveToPointEnabled" Value="True"/>
       <Setter Property="IsSnapToTickEnabled" Value="True"/>
-      <Setter Property="Height" Value="40"/>
+      <Setter Property="Height" Value="36"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Template">
         <Setter.Value>

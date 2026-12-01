@@ -19,7 +19,9 @@ internal static class Program
                                               with ZoneService running, 'tdp set <W>' goes through it
                                               (kept applied after sleep); --direct bypasses it
           svc status | svc clear              ZoneService state / stop managing TDP and restore
-          fan                                 fan rpm/duty/mode + CPU temp from the EC (read-only, PawnIO)
+          fan                                 fan rpm/duty/mode + CPU temp from the EC (PawnIO)
+          fan set <0-100> | fan curve | fan auto   fixed duty / temperature curve (fan.json) / EC control
+                                              (via ZoneService; --direct writes once; ZOTAC service must be stopped)
           epp get | epp set <0-100> [--ac N] [--dc N]
           powermode get | powermode set efficiency|balanced|performance
           brightness [get] | brightness set <0-100>
@@ -172,6 +174,31 @@ internal static class Program
             case "hid":
                 return RunHid(a, settings);
 
+            case "fan" when (sub is "set" or "auto" or "curve") && UseService(a):
+            {
+                var mode = sub == "set" ? "fixed" : sub;
+                int? duty = sub == "set" ? (a.Length > 2 ? (int)ParseU(a[2]) : throw new UsageException("fan set <0-100>")) : null;
+                var r = ServiceClient.CallChecked(new ServiceRequest("fan.set", FanMode: mode, FanDuty: duty));
+                Console.WriteLine($"Fan mode {r.FanMode}" + (r.FanMode == "Fixed" ? $" {r.FanFixedDuty}%" : "") + " (kept by ZoneService)");
+                System.Threading.Thread.Sleep(2500);
+                PrintFan(ServiceClient.CallChecked(new ServiceRequest("fan.get")).Fan!);
+                return 0;
+            }
+            case "fan" when sub is "set" or "auto":
+            {
+                // Direct EC write (admin, no ZoneService): testing only, nothing keeps it applied.
+                using var ec = ZoneEc.Open();
+                if (sub == "auto") { ec.SetAuto(); Console.WriteLine("Fan back to EC automatic control."); }
+                else
+                {
+                    if (a.Length < 3) throw new UsageException("fan set <0-100>");
+                    int applied = ec.SetManualDuty((int)ParseU(a[2]));
+                    Console.WriteLine($"Fan manual {applied}%  (undo: zonectl fan auto)");
+                }
+                System.Threading.Thread.Sleep(1500);
+                PrintFan(ec.ReadFan());
+                return 0;
+            }
             case "fan":
             {
                 FanReading f;

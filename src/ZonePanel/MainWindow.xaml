@@ -118,7 +118,29 @@
             </StackPanel>
           </Border>
 
-          <Button x:Name="RestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc (TDP · EPP · chế độ nguồn)" Click="Restore_Click" Margin="-3,0,-3,0"/>
+          <Border x:Name="FanCard" Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                  <TextBlock Text="Quạt" FontWeight="SemiBold" FontSize="16"/>
+                  <TextBlock x:Name="FanText" Text="--" Foreground="{StaticResource Sub}" FontSize="12"/>
+                </StackPanel>
+                <UniformGrid Grid.Column="1" Columns="3" Margin="0,0,-3,0">
+                  <RadioButton x:Name="FanAuto" Style="{StaticResource Seg}" GroupName="fan" Content="Tự động" MinHeight="38" Padding="1" FontSize="13" Checked="FanMode_Checked"/>
+                  <RadioButton x:Name="FanCurve" Style="{StaticResource Seg}" GroupName="fan" Content="Đường cong" MinHeight="38" Padding="1" FontSize="13" Checked="FanMode_Checked"/>
+                  <RadioButton x:Name="FanFixed" Style="{StaticResource Seg}" GroupName="fan" Content="Cố định" MinHeight="38" Padding="1" FontSize="13" Checked="FanMode_Checked"/>
+                </UniformGrid>
+              </Grid>
+              <Grid x:Name="FanFixedRow" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                <Slider x:Name="FanSlider" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5" ValueChanged="FanSlider_ValueChanged"/>
+                <TextBlock x:Name="FanDutyText" Grid.Column="1" Text="--" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Button x:Name="RestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc (TDP · EPP · nguồn · quạt)" Click="Restore_Click" Margin="-3,0,-3,0"/>
          </StackPanel>
 
          <StackPanel x:Name="PadPage" Visibility="Collapsed">
@@ -153,7 +175,7 @@
             <Button x:Name="PadSaveBtn" Style="{StaticResource Chip}" Content="Lưu vào tay cầm" Click="PadSave_Click"/>
           </UniformGrid>
           <TextBlock x:Name="PadNote" Foreground="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="4,4,4,0"
-                     Text="Chưa lưu thì mất khi tắt máy; service ZOTAC có thể ghi đè."/>
+                     Text="Chưa lưu vào tay cầm thì thay đổi mất khi tắt máy."/>
          </StackPanel>
         </StackPanel>
       </ScrollViewer>

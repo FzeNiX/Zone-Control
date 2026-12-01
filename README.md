@@ -20,7 +20,7 @@ src/ZoneCore/            thư viện lõi (net8.0-windows)
   Device/Volume          Core Audio IAudioEndpointVolume (loa và mic mặc định)
   Hid/HidDevice          truy cập HID tối giản (SetupAPI + hid.dll), mở chia sẻ
   Hid/ZoneGamepad        giao thức cấu hình firmware tay cầm (GĐ2)
-  Ec/PawnIo, Ec/ZoneEc   đọc EC (quạt, nhiệt độ) qua PawnIO + module ký sẵn LpcIO (GĐ4, chỉ đọc)
+  Ec/PawnIo, Ec/ZoneEc   EC (quạt, nhiệt độ) qua PawnIO + module ký sẵn LpcIO (GĐ4)
   State/RestoreStore     lưu giá trị GỐC trước lần ghi đầu tiên (JSON)
   ZoneSettings           đường ghi duy nhất: lưu giá trị gốc → ghi; Restore() trả lại
 src/zonectl/             CLI
@@ -99,7 +99,7 @@ toàn máy `Global\ZoneControl.RyzenAdj` suốt vòng đời và không bao gi�
 (`ZotacHandheldDatabaseService`) cũng nạp libryzenadj bản cũ và không biết mutex này; các lần chạy song song với nó chưa gây
 lỗi, nhưng nên tắt nó khi GĐ3 thay thế đủ (quạt/chế độ tay cầm còn phụ thuộc nó).
 
-## Quạt / EC (GĐ4, chỉ đọc)
+## Quạt / EC (GĐ4)
 
 EC của ZONE truy cập qua cổng Super I/O 0x4E/0x4F theo kiểu "EC RAM gián tiếp" của ITE: thanh ghi 0x2E/0x2F
 (index/data), 0x11 = byte cao địa chỉ, 0x10 = byte thấp, 0x12 = dữ liệu. Dùng PawnIO (driver ký, đã cài trên máy) với
@@ -114,9 +114,16 @@ module `LpcIO.bin` (slot 1 = 0x4E/0x4F) — không cần WinRing0. Mỗi chuỗi
 | 0x470 | một nhiệt độ khác (°C, đang tìm hiểu) |
 | 0x476/0x477 | tốc độ quạt RPM (byte cao/thấp) — quạt tắt hẳn ở tải thấp (0 rpm) |
 
-`zonectl fan`, `zonectl ec dump 440 64` (hex dump chỉ đọc). Service trả thông tin quạt trong `status`; panel hiện
-"quạt N rpm" ở dòng SMU. **Chưa ghi EC**: service ZOTAC đọc 0x44B mỗi giây qua WinRing0 không khoá, hai chuỗi địa chỉ có
-thể chen nhau; đọc thì chỉ sai số, ghi thì có thể rơi vào ô khác. Điều khiển quạt chỉ làm sau khi tắt service ZOTAC.
+Điều khiển quạt (ZoneService, lưu trong `%ProgramData%\ZoneControl\fan.json`):
+
+- **Auto**: EC tự điều khiển (không ghi gì). **Fixed**: duty cố định. **Curve**: duty theo nhiệt độ CPU, nội suy tuyến tính
+  giữa các điểm `[°C, %]` trong `fan.json` (mặc định 45→0, 55→30, 65→45, 75→65, 85→85, 90→100), giảm tối đa 5 %/2 s.
+- An toàn: trả quyền cho EC khi service dừng/tắt máy/sleep, khi lỗi 3 lần liên tiếp; ≥ 85 °C duty tối thiểu 80 %;
+  chỉ cho ghi 2 ô 0x44A/0x44B; từ chối ghi nếu `ZotacHandheldDatabaseService` đang chạy (nó truy cập EC không khoá).
+- Panel: thẻ "Quạt" trong tab Hiệu năng (Tự động / Đường cong / Cố định + thanh trượt); "Khôi phục gốc" trả quạt về Auto.
+- `zonectl fan`, `zonectl fan set 60`, `zonectl fan curve`, `zonectl fan auto` (qua service; `--direct` ghi một lần để thử),
+  `zonectl ec dump 440 64` (hex dump chỉ đọc).
+- Đã thử trên máy: 40 % ≈ 2200 rpm, 60 % ≈ 3100 rpm, 70 % ≈ 3500 rpm, 0 % quạt dừng; dừng service → EC tự động lại.
 
 ## Cài đặt firmware tay cầm (GĐ2)
 
@@ -221,5 +228,6 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
   panel đổi TDP không cần admin. Đã cài trên máy 2026-12-01 (`ZoneControlService`, Automatic, LocalSystem,
   tự khởi động lại khi lỗi). Còn: áp lại cài đặt tay cầm, profile theo game, rồi tắt
   `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
-- **GĐ4 (đang làm):** đọc quạt/nhiệt độ EC qua PawnIO xong (chỉ đọc). Còn: quạt qua EC (port 0x4E/0x4F, ctrl 0x44A, duty 0x44B, tốc độ 0x476/0x477) bằng PawnIO thay WinRing0;
+- **GĐ4 (đang làm):** quạt qua EC + PawnIO xong (Auto/Fixed/Curve, có chốt an toàn); `ZotacHandheldDatabaseService` đã
+  dừng (Manual) từ 2026-12-01. Còn: kiểm tra những gì service ZOTAC từng lo (chế độ tay cầm, touchpad/chuột, núm xoay), (port 0x4E/0x4F, ctrl 0x44A, duty 0x44B, tốc độ 0x476/0x477) bằng PawnIO thay WinRing0;
   map chuột/bàn phím; calibration/cập nhật firmware.

@@ -7,16 +7,19 @@ using ZoneCore.Power;
 namespace ZoneCore.Ipc;
 
 /// <summary>One request per pipe connection, one JSON line each way.</summary>
-public sealed record ServiceRequest(string Cmd, double? Watts = null);
+public sealed record ServiceRequest(string Cmd, double? Watts = null, string? FanMode = null, int? FanDuty = null);
 
 public sealed record ServiceResponse(bool Ok, string? Error = null, TdpReading? Tdp = null, double? DesiredTdp = null,
-    bool Enforce = false, string? Version = null, FanReading? Fan = null, string? FanError = null);
+    bool Enforce = false, string? Version = null, FanReading? Fan = null, string? FanError = null,
+    string? FanMode = null, int? FanFixedDuty = null);
 
 /// <summary>
 /// Client for ZoneService (\\.\pipe\ZoneControl). Commands:
 ///   status                → current SMU reading + desired TDP + fan (EC, read-only)
 ///   tdp.set  {Watts}      → apply now and keep it applied (after resume / if something else changes it)
 ///   tdp.clear             → stop managing TDP and put back the value from before the service first changed it
+///   fan.get               → fan reading + mode
+///   fan.set {FanMode: auto|fixed|curve, FanDuty?}  → fan control (auto = EC's own curve)
 /// </summary>
 public static class ServiceClient
 {

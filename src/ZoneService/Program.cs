@@ -41,11 +41,13 @@ internal sealed class ServiceCore : IDisposable
     {
         Log.Write($"ZoneService {typeof(ServiceCore).Assembly.GetName().Version} starting (pid {Environment.ProcessId})");
         _tdp.Start();
+        _fan.Start();
         _pipe = new PipeServer(_tdp, _fan);
         _pipe.Start();
     }
 
-    public void OnResume() => _tdp.OnResume();
+    public void OnResume() { _fan.OnResume(); _tdp.OnResume(); }
+    public void OnSuspend() => _fan.OnSuspend();
 
     public void Stop()
     {
@@ -53,7 +55,7 @@ internal sealed class ServiceCore : IDisposable
         Log.Write("ZoneService stopped");
     }
 
-    public void Dispose() { _tdp.Dispose(); _fan.Dispose(); }
+    public void Dispose() { _fan.Dispose(); _tdp.Dispose(); }
 }
 
 internal sealed class WinService : ServiceBase
@@ -74,6 +76,7 @@ internal sealed class WinService : ServiceBase
     protected override bool OnPowerEvent(PowerBroadcastStatus status)
     {
         if (status is PowerBroadcastStatus.ResumeAutomatic or PowerBroadcastStatus.ResumeSuspend) _core.OnResume();
+        else if (status == PowerBroadcastStatus.Suspend) _core.OnSuspend();
         return true;
     }
 }

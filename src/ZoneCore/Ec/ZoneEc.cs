@@ -10,9 +10,10 @@ public sealed record FanReading(int Rpm, int DutyRaw, int DutyPercent, bool Manu
 /// EC RAM map (from the ZOTAC service): 0x44A fan manual-control flag, 0x44B fan duty 0–255,
 /// 0x476/0x477 fan RPM high/low, 0x462 CPU temperature °C.
 ///
-/// READ-ONLY for now. ZOTAC's DatabaseService reads 0x44B every second through WinRing0 without any lock, so two
-/// address sequences can interleave; for reads that only yields a wrong value, but a write could land on the
-/// wrong address. Writes stay disabled until that service is replaced.
+/// Writes are limited to the two fan registers (0x44A, 0x44B). ZOTAC's DatabaseService polls the same ports through
+/// WinRing0 without any lock, so a write could land on the wrong address while it runs: <see cref="SetManualDuty"/>
+/// refuses while that service is running.
+/// Safety: manual duty is refused (or raised) when the CPU is hot; <see cref="SetAuto"/> always hands control back.
 /// </summary>
 public sealed class ZoneEc : IDisposable
 {
@@ -60,6 +61,51 @@ public sealed class ZoneEc : IDisposable
         Out(0x2E, 0x12);
         return In(0x2F);
     });
+
+    /// <summary>Above this CPU temperature a manual duty below <see cref="HotMinDuty"/> is raised to it.</summary>
+    public const int HotTempC = 85, HotMinDuty = 80;
+
+    private void Write(ushort address, byte value)
+    {
+        if (address is not (FanControl or FanDuty)) throw new ZoneException($"EC write to 0x{address:X3} is not allowed.");
+        Locked(() =>
+        {
+            Out(0x2E, 0x11); Out(0x2F, (byte)(address >> 8));
+            Out(0x2E, 0x10); Out(0x2F, (byte)address);
+            Out(0x2E, 0x12); Out(0x2F, value);
+            return 0;
+        });
+    }
+
+    /// <summary>True while ZOTAC's service (unsynchronised EC access) is running.</summary>
+    public static bool ZotacServiceRunning()
+    {
+        try
+        {
+            using var sc = new System.ServiceProcess.ServiceController("ZotacHandheldDatabaseService");
+            return sc.Status != System.ServiceProcess.ServiceControllerStatus.Stopped;
+        }
+        catch (InvalidOperationException) { return false; } // not installed
+    }
+
+    /// <summary>Manual fan control at <paramref name="percent"/> (0–100). Returns the duty actually applied.</summary>
+    public int SetManualDuty(int percent)
+    {
+        if (percent is < 0 or > 100) throw new ZoneException("Fan duty must be 0–100 %.");
+        if (ZotacServiceRunning()) throw new ZoneException("Stop ZotacHandheldDatabaseService first (it accesses the EC without a lock).");
+        int temp = Read(CpuTemp);
+        if (temp >= HotTempC && percent < HotMinDuty) percent = HotMinDuty;
+        Write(FanDuty, (byte)Math.Round(percent * 255 / 100.0));
+        Write(FanControl, 1);
+        return percent;
+    }
+
+    /// <summary>Gives fan control back to the EC's own curve.</summary>
+    public void SetAuto()
+    {
+        if (ZotacServiceRunning()) throw new ZoneException("Stop ZotacHandheldDatabaseService first (it accesses the EC without a lock).");
+        Write(FanControl, 0);
+    }
 
     public FanReading ReadFan()
     {

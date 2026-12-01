@@ -379,8 +379,8 @@ public partial class MainWindow : Window
                 }
                 var l = tdp.Limits;
                 string lim = l.Stapm == l.Fast && l.Fast == l.Slow ? $"{l.Stapm:0.#} W" : $"{l.Stapm:0.#}/{l.Fast:0.#}/{l.Slow:0.#} W";
-                TdpLiveText.Text = L("SMU: giới hạn {0} · đang dùng {1} W · {2} °C", lim, $"{tdp.StapmValue:0.0}", $"{tdp.TctlTemp:0}")
-                    + (_hw.LastFan is { } fan ? L(" · quạt {0} rpm", fan.Rpm) : "");
+                TdpLiveText.Text = L("SMU: giới hạn {0} · đang dùng {1} W · {2} °C", lim, $"{tdp.StapmValue:0.0}", $"{tdp.TctlTemp:0}");
+                UpdateFan();
             }
             else if (tdpErr != null)
             {
@@ -393,6 +393,46 @@ public partial class MainWindow : Window
     }
 
     private bool _tdpUnknown = true;
+
+    // ───────────────────────── fan (via ZoneService) ─────────────────────────
+
+    private void UpdateFan()
+    {
+        FanCard.Visibility = _hw.LastFanMode is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_hw.LastFan is { } f) FanText.Text = L("{0} rpm · {1}% · {2} °C", f.Rpm, f.DutyPercent, f.CpuTempC);
+        if (_hw.LastFanMode is not { } mode || RecentlyTouched(FanAuto)) return;
+        bool prev = _suppress;
+        _suppress = true;
+        try
+        {
+            FanAuto.IsChecked = mode == "Auto";
+            FanCurve.IsChecked = mode == "Curve";
+            FanFixed.IsChecked = mode == "Fixed";
+            FanFixedRow.Visibility = mode == "Fixed" ? Visibility.Visible : Visibility.Collapsed;
+            if (_hw.LastFanFixedDuty is int d && !RecentlyTouched(FanSlider)) { FanSlider.Value = d; FanDutyText.Text = $"{d}%"; }
+        }
+        finally { _suppress = prev; }
+    }
+
+    private void FanMode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (FanFixedRow == null) return;
+        FanFixedRow.Visibility = sender == FanFixed ? Visibility.Visible : Visibility.Collapsed;
+        if (_suppress || !_ready) return;
+        Touch(FanAuto);
+        string mode = sender == FanFixed ? "fixed" : sender == FanCurve ? "curve" : "auto";
+        int? duty = sender == FanFixed ? (int)FanSlider.Value : null;
+        _ = Guard(async () => { await _hw.SetFanAsync(mode, duty); UpdateFan(); });
+    }
+
+    private void FanSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (FanDutyText != null) FanDutyText.Text = $"{(int)e.NewValue}%";
+        if (_suppress || !_ready) return;
+        Touch(FanSlider);
+        int v = (int)e.NewValue;
+        Debounce(FanSlider, 400, () => _hw.SetFanAsync("fixed", v));
+    }
 
     private void UpdateRadios()
     {

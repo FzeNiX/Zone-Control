@@ -51,6 +51,15 @@ public sealed class Hardware : IDisposable
 
     /// <summary>Last fan reading delivered by ZoneService with a status call (null without the service).</summary>
     public FanReading? LastFan { get; private set; }
+    /// <summary>"Auto" / "Fixed" / "Curve" from ZoneService, null without it.</summary>
+    public string? LastFanMode { get; private set; }
+    public int? LastFanFixedDuty { get; private set; }
+
+    public Task SetFanAsync(string mode, int? duty) => Run(() =>
+    {
+        var r = ServiceClient.CallChecked(new ServiceRequest("fan.set", FanMode: mode, FanDuty: duty));
+        LastFan = r.Fan; LastFanMode = r.FanMode; LastFanFixedDuty = r.FanFixedDuty;
+    });
 
     /// <summary>Current SMU limits, or null with <paramref name="error"/> explaining why.</summary>
     public Task<(TdpReading? reading, string? error)> ReadTdpAsync() => Run<(TdpReading?, string?)>(() =>
@@ -60,7 +69,7 @@ public sealed class Hardware : IDisposable
             try
             {
                 var r = ServiceClient.CallChecked(new ServiceRequest("status"));
-                LastFan = r.Fan;
+                LastFan = r.Fan; LastFanMode = r.FanMode; LastFanFixedDuty = r.FanFixedDuty;
                 return (r.Tdp, null);
             }
             catch (ZoneException e) { if (!IsElevated) return (null, e.Message); }
@@ -105,6 +114,8 @@ public sealed class Hardware : IDisposable
         {
             var r = ServiceClient.CallChecked(new ServiceRequest("tdp.clear"));
             if (!string.IsNullOrEmpty(r.Error)) lines.Add("service " + r.Error);
+            ServiceClient.CallChecked(new ServiceRequest("fan.set", FanMode: "auto"));
+            lines.Add("fan: auto");
         }
         lines.AddRange(_settings.Restore(new[] { ZoneSettings.KeyTdp, ZoneSettings.KeyEpp, ZoneSettings.KeyPowerMode }));
         return lines;
