@@ -24,9 +24,10 @@
       </Grid>
 
       <!-- Tabs: LB / RB on the gamepad -->
-      <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="13,0,13,6">
+      <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="13,0,13,6">
         <RadioButton x:Name="TabBasic" Style="{StaticResource Seg}" GroupName="tab" Content="Cơ bản" IsChecked="True" Checked="Tab_Checked"/>
         <RadioButton x:Name="TabPerf" Style="{StaticResource Seg}" GroupName="tab" Content="Hiệu năng" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabPad" Style="{StaticResource Seg}" GroupName="tab" Content="Tay cầm" Checked="Tab_Checked"/>
       </UniformGrid>
 
       <!-- Status line -->
@@ -118,6 +119,41 @@
           </Border>
 
           <Button x:Name="RestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc (TDP · EPP · chế độ nguồn)" Click="Restore_Click" Margin="-3,0,-3,0"/>
+         </StackPanel>
+
+         <StackPanel x:Name="PadPage" Visibility="Collapsed">
+          <Border Style="{StaticResource CardBorder}">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <TextBlock Text="Rung" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <Slider x:Name="VibSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="10" LargeChange="20" TickFrequency="5" ValueChanged="Vib_ValueChanged"/>
+              <TextBlock x:Name="VibText" Grid.Column="2" Text="--" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              <TextBlock Grid.Row="1" Text="Vùng chết cần" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <Slider x:Name="DzSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="30" SmallChange="1" LargeChange="5" TickFrequency="1" ValueChanged="Dz_ValueChanged"/>
+              <TextBlock x:Name="DzText" Grid.Row="1" Grid.Column="2" Text="--" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <TextBlock Text="Đèn RGB" FontWeight="SemiBold" Margin="0,0,0,4"/>
+              <UniformGrid x:Name="EffectGrid" Columns="4" Margin="-3,0"/>
+              <Grid Margin="-3,4,-3,0">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <UniformGrid x:Name="LedBrightGrid" Columns="5"/>
+                <UniformGrid x:Name="SpeedGrid" Grid.Column="1" Columns="3" Margin="6,0,0,0"/>
+              </Grid>
+              <UniformGrid x:Name="ColorGrid" Columns="7" Margin="-3,4,-3,0"/>
+            </StackPanel>
+          </Border>
+
+          <UniformGrid Columns="2" Margin="-3,0,-3,0">
+            <Button x:Name="PadRestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc" Click="PadRestore_Click"/>
+            <Button x:Name="PadSaveBtn" Style="{StaticResource Chip}" Content="Lưu vào tay cầm" Click="PadSave_Click"/>
+          </UniformGrid>
+          <TextBlock x:Name="PadNote" Foreground="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="4,4,4,0"
+                     Text="Chưa lưu thì mất khi tắt máy; service ZOTAC có thể ghi đè."/>
          </StackPanel>
         </StackPanel>
       </ScrollViewer>

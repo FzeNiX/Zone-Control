@@ -12,6 +12,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using ZoneCore.Device;
+using ZoneCore.Hid;
 using ZoneCore.Power;
 using ZonePanel.Native;
 using ZonePanel.Services;
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
             TdpPresetGrid.Children.Add(b);
         }
         TdpPresetGrid.Columns = Math.Max(1, cfg.TdpPresets.Length);
+        BuildPadControls();
 
         _tick.Tick += async (_, _) => await OnTick();
         _pad.Tick += (_, _) => PollGamepad();
@@ -142,6 +144,7 @@ public partial class MainWindow : Window
         Activate();
         UpdateClock();
         _ = Refresh(full: true);
+        if (TabPad.IsChecked == true) _ = RefreshPad();
         _tick.Start();
         if (_cfg.Gamepad) { _padPrev = XInput.GetFirst()?.Gamepad.Buttons ?? 0; _pad.Start(); }
         if (Keyboard.FocusedElement is not DependencyObject d || !Root.IsAncestorOf(d) || d is not UIElement { IsEnabled: true })
@@ -157,26 +160,142 @@ public partial class MainWindow : Window
 
     private void FocusFirst()
     {
-        Control first = TabPerf.IsChecked == true ? PmEff : WifiBtn;
+        Control first = TabPerf.IsChecked == true ? PmEff : TabPad.IsChecked == true ? VibSlider : WifiBtn;
         Keyboard.Focus(first);
         Scroller.ScrollToTop();
     }
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if (BasicPage == null || PerfPage == null) return; // during InitializeComponent
-        bool perf = sender == TabPerf;
-        BasicPage.Visibility = perf ? Visibility.Collapsed : Visibility.Visible;
-        PerfPage.Visibility = perf ? Visibility.Visible : Visibility.Collapsed;
+        if (BasicPage == null || PerfPage == null || PadPage == null) return; // during InitializeComponent
+        BasicPage.Visibility = sender == TabBasic ? Visibility.Visible : Visibility.Collapsed;
+        PerfPage.Visibility = sender == TabPerf ? Visibility.Visible : Visibility.Collapsed;
+        PadPage.Visibility = sender == TabPad ? Visibility.Visible : Visibility.Collapsed;
         Scroller.ScrollToTop();
+        if (sender == TabPad && IsVisible) _ = RefreshPad();
     }
 
-    /// <summary>LB/RB (or PageUp/PageDown): switch tab and focus its first item.</summary>
+    /// <summary>LB/RB (or PageUp/PageDown): cycle tabs and focus the first item.</summary>
     private void SwitchTab(bool next)
     {
-        (next ? TabPerf : TabBasic).IsChecked = true;
+        var tabs = new[] { TabBasic, TabPerf, TabPad };
+        int i = Array.FindIndex(tabs, t => t.IsChecked == true);
+        tabs[(i + (next ? 1 : tabs.Length - 1)) % tabs.Length].IsChecked = true;
         Dispatcher.BeginInvoke(FocusFirst, DispatcherPriority.Input);
     }
+
+    // ───────────────────────── controller tab ─────────────────────────
+
+    private static readonly (LightEffect e, string name)[] Effects =
+    {
+        (LightEffect.Off, "Tắt"), (LightEffect.Rainbow, "Cầu vồng"), (LightEffect.Breathe, "Thở"),
+        (LightEffect.Stars, "Sao"), (LightEffect.Fade, "Chuyển màu"), (LightEffect.Dance, "Nhảy"),
+        (LightEffect.Flash, "Nháy"), (LightEffect.Wink, "Chớp"), (LightEffect.Random, "Ngẫu nhiên"),
+    };
+    private static readonly string[] Swatches = { "FF0000", "FF7A00", "FFD000", "00FF00", "00B4FF", "8A2BE2", "FFFFFF" };
+
+    /// <summary>False until the controller has been read once; before that, control changes are not applied.</summary>
+    private bool _padReady;
+
+    private void BuildPadControls()
+    {
+        var seg = (Style)FindResource("Seg");
+        var chip = (Style)FindResource("Chip");
+        foreach (var (fx, name) in Effects)
+        {
+            var r = new RadioButton { Style = seg, GroupName = "fx", Content = name, Tag = fx, MinHeight = 38, FontSize = 13, Margin = new Thickness(2), Padding = new Thickness(1) };
+            r.Checked += (_, _) => PadChange(r, () => _hw.SetLedAsync(null, (LightEffect)r.Tag, null));
+            EffectGrid.Children.Add(r);
+        }
+        foreach (byte lvl in new byte[] { 0, 25, 50, 75, 100 })
+        {
+            var r = new RadioButton { Style = seg, GroupName = "ledb", Content = lvl == 0 ? "0" : $"{lvl}", Tag = lvl, MinHeight = 38, FontSize = 13, Margin = new Thickness(2), Padding = new Thickness(1) };
+            r.Checked += (_, _) => PadChange(r, () => _hw.SetLedAsync((byte)r.Tag, null, null));
+            LedBrightGrid.Children.Add(r);
+        }
+        foreach (var (sp, name) in new[] { (LightSpeed.Slow, "Chậm"), (LightSpeed.Normal, "Vừa"), (LightSpeed.Fast, "Nhanh") })
+        {
+            var r = new RadioButton { Style = seg, GroupName = "spd", Content = name, Tag = sp, MinHeight = 38, FontSize = 13, Margin = new Thickness(2), Padding = new Thickness(1) };
+            r.Checked += (_, _) => PadChange(r, () => _hw.SetLedAsync(null, null, (LightSpeed)r.Tag));
+            SpeedGrid.Children.Add(r);
+        }
+        foreach (var hex in Swatches)
+        {
+            var c = Rgb.Parse(hex);
+            var b = new Button
+            {
+                Style = chip, Tag = c, MinHeight = 34, Margin = new Thickness(2),
+                Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)),
+            };
+            b.Click += (_, _) =>
+            {
+                if (!_padReady) return;
+                _ = Guard(async () => { await _hw.SetLedColorAsync((Rgb)b.Tag); Status($"Màu đèn {b.Tag}"); await RefreshPad(); });
+            };
+            ColorGrid.Children.Add(b);
+        }
+    }
+
+    private void PadChange(Control c, Func<Task> apply)
+    {
+        if (_suppress || !_padReady) return;
+        Touch(c);
+        _ = Guard(apply);
+    }
+
+    private async Task RefreshPad()
+    {
+        PadSnapshot snap;
+        try { snap = await _hw.ReadPadAsync(); }
+        catch (Exception e)
+        {
+            PadNote.Text = "Không đọc được tay cầm: " + e.Message;
+            return;
+        }
+        _suppress = true;
+        try
+        {
+            if (!RecentlyTouched(VibSlider)) { VibSlider.Value = snap.Vibration.Left; VibText.Text = $"{snap.Vibration.Left}"; }
+            if (!RecentlyTouched(DzSlider)) { DzSlider.Value = snap.Deadzone.LeftInner; DzText.Text = $"{snap.Deadzone.LeftInner}%"; }
+            foreach (RadioButton r in EffectGrid.Children) r.IsChecked = (LightEffect)r.Tag == snap.Led.Effect;
+            foreach (RadioButton r in LedBrightGrid.Children) r.IsChecked = (byte)r.Tag == snap.Led.Brightness;
+            foreach (RadioButton r in SpeedGrid.Children) r.IsChecked = (LightSpeed)r.Tag == snap.Led.Speed;
+            foreach (Button b in ColorGrid.Children)
+                b.Content = (Rgb)b.Tag == snap.Color ? new TextBlock { Text = "", FontFamily = (FontFamily)FindResource("Icons"), Foreground = Brushes.Black, FontSize = 16 } : null;
+        }
+        finally { _suppress = false; _padReady = true; }
+    }
+
+    private void Vib_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (VibText != null) VibText.Text = $"{(int)e.NewValue}";
+        if (_suppress || !_padReady) return;
+        Touch(VibSlider);
+        byte v = (byte)e.NewValue;
+        Debounce(VibSlider, 300, () => _hw.SetVibrationAsync(v));
+    }
+
+    private void Dz_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (DzText != null) DzText.Text = $"{(int)e.NewValue}%";
+        if (_suppress || !_padReady) return;
+        Touch(DzSlider);
+        byte v = (byte)e.NewValue;
+        Debounce(DzSlider, 300, () => _hw.SetInnerDeadzoneAsync(v));
+    }
+
+    private async void PadSave_Click(object sender, RoutedEventArgs e) =>
+        await Guard(async () => { await _hw.SavePadAsync(); Status("Đã lưu cài đặt vào tay cầm."); });
+
+    private async void PadRestore_Click(object sender, RoutedEventArgs e) =>
+        await Guard(async () =>
+        {
+            var lines = await _hw.RestorePadAsync();
+            var done = lines.Where(l => !l.EndsWith("nothing stored")).ToList();
+            Status(done.Count == 0 ? "Tay cầm: không có gì để khôi phục." : string.Join(" | ", done));
+            _userTouched.Clear();
+            await RefreshPad();
+        });
 
     // ───────────────────────── refresh ─────────────────────────
 
@@ -185,6 +304,7 @@ public partial class MainWindow : Window
         _tickCount++;
         UpdateClock();
         if (_tickCount % 2 == 0) await Refresh(full: _tickCount % 4 == 0);
+        if (_tickCount % 5 == 0 && TabPad.IsChecked == true) await RefreshPad();
     }
 
     private void UpdateClock()
@@ -532,9 +652,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Debug aid: renders the panel (with live data) to a PNG without showing a window.</summary>
-    public async Task SnapshotAsync(string path, bool perfTab = false, int? heightPx = null)
+    public async Task SnapshotAsync(string path, string? tab = null, int? heightPx = null)
     {
-        if (perfTab) TabPerf.IsChecked = true;
+        if (tab == "perf") TabPerf.IsChecked = true;
+        if (tab == "pad") { TabPad.IsChecked = true; await RefreshPad(); }
         UpdateClock();
         AdminPanel.Visibility = Hardware.IsElevated ? Visibility.Collapsed : Visibility.Visible;
         await _radios.InitAsync();

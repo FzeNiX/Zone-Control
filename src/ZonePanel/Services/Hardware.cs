@@ -1,6 +1,7 @@
 using System.Security.Principal;
 using ZoneCore;
 using ZoneCore.Device;
+using ZoneCore.Hid;
 using ZoneCore.Power;
 
 namespace ZonePanel.Services;
@@ -8,6 +9,8 @@ namespace ZonePanel.Services;
 public sealed record Snapshot(
     BatteryInfo? Battery, int? Brightness, VolumeInfo? Speaker, VolumeInfo? Mic,
     PowerModeKind? PowerMode, AcDc? Epp);
+
+public sealed record PadSnapshot(Vibration Vibration, StickDeadzone Deadzone, ZoneSettings.LedState Led, Rgb Color);
 
 /// <summary>
 /// All hardware access goes through here, serialized on a background thread so the UI never blocks
@@ -76,6 +79,68 @@ public sealed class Hardware : IDisposable
         return _settings.Restore(new[] { ZoneSettings.KeyTdp, ZoneSettings.KeyEpp, ZoneSettings.KeyPowerMode });
     });
 
+    // ───────── controller firmware (HID) ─────────
+
+    private ZoneGamepad? _pad;
+
+    /// <summary>Runs <paramref name="f"/> with the controller, reopening it once if the handle went stale (sleep, replug).</summary>
+    private T WithPad<T>(Func<ZoneGamepad, T> f)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                _pad ??= ZoneGamepad.Open();
+                return f(_pad);
+            }
+            catch (Exception e) when (attempt == 0 && e is ZoneException or System.IO.IOException)
+            {
+                _pad?.Dispose();
+                _pad = null;
+            }
+        }
+    }
+
+    private Task Pad(Action<ZoneGamepad> a) => Run(() => WithPad<object?>(g => { a(g); return null; }));
+
+    public Task<PadSnapshot> ReadPadAsync() => Run(() => WithPad(g =>
+        new PadSnapshot(g.GetVibration(), g.GetStickDeadzone(), ZoneSettings.ReadLed(g), g.GetLedColors(0)[0])));
+
+    public Task SetVibrationAsync(byte v) => Pad(g => _settings.SetVibration(g, new Vibration(v, v)));
+
+    /// <summary>Sets the inner (centre) dead zone of both sticks, keeping the outer values.</summary>
+    public Task SetInnerDeadzoneAsync(byte v) => Pad(g =>
+    {
+        var cur = g.GetStickDeadzone();
+        _settings.SetStickDeadzone(g, cur with { LeftInner = v, RightInner = v });
+    });
+
+    public Task SetLedAsync(byte? brightness, LightEffect? effect, LightSpeed? speed) => Pad(g => _settings.SetLed(g, brightness, effect, speed));
+
+    public Task SetLedColorAsync(Rgb c) => Pad(g =>
+    {
+        var all = Enumerable.Repeat(c, 10).ToList();
+        _settings.SetLedColors(g, 0, all);
+        _settings.SetLedColors(g, 1, all);
+    });
+
+    public Task SavePadAsync() => Pad(g => g.SaveConfig());
+
+    public Task<IReadOnlyList<string>> RestorePadAsync()
+    {
+        // Restore opens its own handle; release ours first so they don't interleave.
+        return Run(() =>
+        {
+            _pad?.Dispose();
+            _pad = null;
+            return _settings.Restore(new[]
+            {
+                ZoneSettings.KeyHidVibration, ZoneSettings.KeyHidDeadzone, ZoneSettings.KeyHidLed,
+                ZoneSettings.KeyHidColors0, ZoneSettings.KeyHidColors1,
+            });
+        });
+    }
+
     private static T? Try<T>(Func<T> f)
     {
         try { return f(); }
@@ -86,5 +151,7 @@ public sealed class Hardware : IDisposable
     {
         _tdp?.Dispose();
         _tdp = null;
+        _pad?.Dispose();
+        _pad = null;
     }
 }

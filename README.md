@@ -109,7 +109,8 @@ Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
   (WS_EX_TOOLWINDOW), ẩn khi bấm ra ngoài, Esc/B hoặc bấm lại nút ZOTAC.
 - **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.6). Rộng thật = `width` × `uiScale`
   (mặc định 460 × 1.6 = 736 px). Windows để 150% hay 100% đều không ảnh hưởng.
-- Hai tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng) và **Hiệu năng** (chế độ nguồn, TDP, EPP, khôi phục);
+- Ba tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng), **Hiệu năng** (chế độ nguồn, TDP, EPP, khôi phục) và
+  **Tay cầm** (rung, vùng chết tâm của 2 cần, hiệu ứng/độ sáng/tốc độ/màu đèn RGB, khôi phục, lưu vào tay cầm);
   LB/RB hoặc PageUp/PageDown để chuyển. Ở 1.6× (tới khoảng 1.9×) mỗi tab vừa một màn hình 1080p, không phải cuộn.
 - Nội dung: đồng hồ, pin, Wi-Fi, Bluetooth, tắt loa, tắt mic, độ sáng, âm lượng, chế độ nguồn Windows,
   TDP (slider + preset), EPP, "Khôi phục gốc" (TDP/EPP/chế độ nguồn về giá trị trước lần đổi đầu tiên), "Thoát panel".
@@ -166,7 +167,7 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
 - **GĐ0 (xong):** ZoneCore + zonectl — TDP, EPP, power mode, pin, độ sáng, âm lượng, có khôi phục.
 - **GĐ1 (xong, chờ kiểm tra trên màn hình):** side panel `zonepanel` (WPF), bật bằng nút ZOTAC, dùng ZoneCore trực tiếp;
   vẫn chạy cạnh service ZOTAC. QuickSetting gốc chưa bị tắt.
-- **GĐ2 (lõi + CLI xong):** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
+- **GĐ2 (lõi, CLI, tab Tay cầm xong; chưa có map nút/profile/đường cong trong panel):** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
   RGB Spectra, deadzone, độ nhạy, rung, profile. Khi thử phải dừng `ZotacHandheldDatabaseService` để tránh tranh HID.
 - **GĐ3:** service riêng (chạy SYSTEM, IPC named pipe với overlay) thay `ZotacHandheldDatabaseService` +
   `ZotacHandheldService`; áp profile theo game, tự áp lại TDP sau sleep/resume.
