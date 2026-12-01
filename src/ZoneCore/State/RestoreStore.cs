@@ -34,14 +34,37 @@ public sealed class RestoreStore
         }
     }
 
-    private JsonObject Load() =>
-        File.Exists(Path) ? JsonNode.Parse(File.ReadAllText(Path)) as JsonObject ?? new() : new();
+    /// <summary>
+    /// A file cut short by a crash (seen after a bugcheck: all zero bytes) must not block every later write:
+    /// it is kept as restore.json.corrupt-&lt;time&gt; and an empty store is used.
+    /// </summary>
+    private JsonObject Load()
+    {
+        if (!File.Exists(Path)) return new();
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(Path)) as JsonObject ?? new();
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+            var bad = $"{Path}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}";
+            try { File.Move(Path, bad, overwrite: true); } catch (IOException) { }
+            Console.Error.WriteLine($"warning: {Path} was unreadable ({e.Message}); moved to {bad}, starting empty.");
+            return new();
+        }
+    }
 
     private void Save(JsonObject o)
     {
         if (o.Count == 0) { if (File.Exists(Path)) File.Delete(Path); return; }
         var tmp = Path + ".tmp";
-        File.WriteAllText(tmp, o.ToJsonString(Json));
+        // Write-through + flush so a crash right after a change cannot leave a zero-filled file behind.
+        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(o.ToJsonString(Json));
+            fs.Write(bytes, 0, bytes.Length);
+            fs.Flush(flushToDisk: true);
+        }
         File.Move(tmp, Path, overwrite: true);
     }
 

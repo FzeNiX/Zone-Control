@@ -82,6 +82,15 @@ public sealed class ZoneSettings
         g.SetLedColors(set, colors);
     }
 
+    /// <summary>Restore key for one button's mapping, e.g. "hid-map-M1".</summary>
+    public static string KeyHidMap(PadButton b) => "hid-map-" + b.ToString().ToLowerInvariant();
+
+    public void SetButtonMap(ZoneGamepad g, PadButton source, ButtonMapping map)
+    {
+        Store.CaptureIfAbsent(KeyHidMap(source), () => g.GetButtonMap(source).Raw);
+        g.SetButtonMap(source, map);
+    }
+
     public static LedState ReadLed(ZoneGamepad g) => new(g.GetLedBrightness(), g.GetLightEffect(), g.GetLightSpeed());
 
     /// <summary>Restores the given keys (default: all stored). Returns one line per key; failed keys stay stored.</summary>
@@ -104,6 +113,8 @@ public sealed class ZoneSettings
                     KeyHidVibration when Store.TryGet<Vibration>(key, out var vb) => Hid(g => g.SetVibration(vb), $"vibration {vb}"),
                     KeyHidLed when Store.TryGet<LedState>(key, out var led) => Hid(g => { g.SetLightEffect(led.Effect); g.SetLightSpeed(led.Speed); g.SetLedBrightness(led.Brightness); }, $"LED {led}"),
                     KeyHidColors0 or KeyHidColors1 when Store.TryGet<Rgb[]>(key, out var cols) => Hid(g => g.SetLedColors(key == KeyHidColors0 ? 0 : 1, cols), $"LED colours {string.Join(" ", cols.Select(c => c.ToString()))}"),
+                    _ when key.StartsWith("hid-map-") && Enum.TryParse<PadButton>(key[8..], true, out var pb) && Store.TryGet<byte[]>(key, out var raw)
+                        => Hid(g => g.SetButtonMap(pb, new ButtonMapping { Raw = raw }), $"button {pb} -> {new ButtonMapping { Raw = raw }}"),
                     _ => null,
                 };
                 if (msg is null) { results.Add($"{key}: nothing stored"); continue; }

@@ -139,6 +139,11 @@ zonectl hid vibration set 100 100        # rung trái/phải 0-100
 zonectl hid led set --effect rainbow --speed normal --brightness 75
 zonectl hid colors 0 set FF8800          # bộ màu 0 hoặc 1: 1 màu cho cả 10 LED, hoặc 10 màu
 zonectl hid curve 0                      # đường cong cần trái (4 điểm x,y)
+zonectl hid map                          # map của mọi nút (profile đang dùng)
+zonectl hid map M1 key:f                 # nút sau M1 → phím F
+zonectl hid map M2 ctrl+shift+key:s      # tổ hợp phím (tối đa 6 phím + Ctrl/Shift/Alt/Win)
+zonectl hid map RB lmb                   # → chuột trái; đích khác: a b x y lb rb lt rt up down left right ls rs,
+                                         #   lmb rmb mmb mb4 mb5 wheelup wheeldown, none (tắt nút)
 zonectl hid save                         # ghi vào flash của tay cầm
 zonectl restore hid-deadzone             # (hoặc restore all)
 ```
@@ -147,8 +152,13 @@ zonectl restore hid-deadzone             # (hoặc restore all)
 - Đọc/ghi được ngay cả khi `ZotacHandheldDatabaseService` đang chạy (mở HID chế độ chia sẻ, mỗi handle nhận bản sao phản hồi).
   Nhưng service đó có CSDL profile riêng và sẽ ghi đè khi đổi profile/khởi động lại/thức dậy — dứt điểm ở GĐ3.
 - Rung: firmware chỉ dùng 2 byte đầu của lệnh (trái/phải); app gốc cũng vậy.
+- Map nút (lệnh 0xA1 ghi / 0xA2 đọc): nguồn = M1 M2, 4 hướng của 2 touchpad, LB RB LT RT A B X Y, D-pad, LS RS. Khối đích 32 byte:
+  [0..3] bitmap nút tay cầm, [4] Ctrl/Shift/Alt/Win (bit), [6..11] mã phím HID usage, [12] nút chuột (bit), [15] cuộn
+  (1 lên, 0xFF xuống), phần còn lại là di chuyển chuột. Được lưu/khôi phục nguyên khối (`restore hid-map-m1`...).
+  Mặc định đọc được trên máy: M1/M2 trống, cạnh trái/phải touchpad phải = chuột trái/phải, các nút khác = chính nó.
 - Đã thử trên máy (fw 1.3.9.1, hw 1.5.0): đọc toàn bộ; ghi + đọc lại + khôi phục vùng chết cần/cò, rung, LED, màu.
-  Chưa thử: hiệu ứng đèn nhìn bằng mắt, `hid save`, đổi profile, map nút.
+  Map nút: ghi + đọc lại + khôi phục M1/M2/RB. Chưa thử: hiệu ứng đèn nhìn bằng mắt, `hid save`, đổi profile,
+  bấm thử nút đã map trên màn hình.
 
 ## zonepanel (GĐ1)
 

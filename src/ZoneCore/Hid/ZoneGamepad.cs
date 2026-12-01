@@ -185,6 +185,23 @@ public sealed class ZoneGamepad : IDisposable
         Set(0xA3, new[] { (byte)speed });
     }
 
+    // ───────── button mapping (active profile) ─────────
+
+    public ButtonMapping GetButtonMap(PadButton source)
+    {
+        var p = Transact(0xA2, new[] { (byte)source });
+        if (p[5] != (byte)source) throw new ZoneException($"Controller answered for button {p[5]} instead of {source}.");
+        return new ButtonMapping { Raw = p.AsSpan(6, ButtonMapping.RawLength).ToArray() };
+    }
+
+    public void SetButtonMap(PadButton source, ButtonMapping map)
+    {
+        var args = new byte[1 + ButtonMapping.RawLength];
+        args[0] = (byte)source;
+        map.Raw.AsSpan(0, ButtonMapping.RawLength).CopyTo(args.AsSpan(1));
+        Set(0xA1, args, successPos: 6);
+    }
+
     // ───────── Spectra RGB ─────────
 
     public byte GetLedBrightness() => Transact(0xAE, new byte[] { 3 }, sub: 3)[7];

@@ -28,7 +28,7 @@ internal static class Program
           volume [get] | volume set <0-100> | volume mute | volume unmute
           saved                               originals stored before first change
           restore [all|<key> ...]             keys: tdp epp powermode brightness volume
-                                              hid-deadzone hid-trigger hid-vibration hid-led hid-colors0 hid-colors1
+                                              hid-deadzone hid-trigger hid-vibration hid-led hid-colors0 hid-colors1 hid-map-<button>
 
         controller firmware (HID; changes last until power-off unless 'hid save'):
           hid list | hid info
@@ -39,6 +39,9 @@ internal static class Program
                        [--speed slow|normal|fast]]
           hid colors <0|1> [set RRGGBB (one for all) | 10 x RRGGBB]
           hid curve <0|1>                     stick response curve (4 x,y points)
+          hid map [<button> [<targets>|none]] remap a button of the active profile, e.g. 'hid map M1 key:f',
+                                              'hid map M2 ctrl+shift+key:s', 'hid map RB a' (targets: a b x y lb rb lt rt
+                                              up down left right ls rs | ctrl shift alt win | key:<name> | lmb rmb mmb wheelup)
           hid save                            write current settings to controller flash
         """;
 
@@ -164,7 +167,7 @@ internal static class Program
             case "restore":
             {
                 var keys = a.Length < 2 || sub == "all" ? null : a.Skip(1).Select(k => k.ToLowerInvariant()).ToArray();
-                if (keys?.FirstOrDefault(k => !ZoneSettings.AllKeys.Contains(k)) is string bad) throw new UsageException($"unknown key '{bad}'");
+                if (keys?.FirstOrDefault(k => !ZoneSettings.AllKeys.Contains(k) && !k.StartsWith("hid-map-")) is string bad) throw new UsageException($"unknown key '{bad}'");
                 var lines = settings.Restore(keys);
                 if (lines.Count == 0) Console.WriteLine("Nothing to restore.");
                 foreach (var l in lines) Console.WriteLine(l);
@@ -322,6 +325,25 @@ internal static class Program
             {
                 int k = a.Length > 2 ? (int)ParseU(a[2]) : 0;
                 Console.WriteLine($"Curve {k}     {string.Join(",", g.GetStickCurve(k).Points)}");
+                return 0;
+            }
+            case "map":
+            {
+                // hid map                      list all buttons
+                // hid map <button>             show one
+                // hid map <button> <targets>   remap, e.g. hid map M1 key:f  |  hid map M2 ctrl+shift+key:s  |  hid map M1 none
+                if (a.Length == 2)
+                {
+                    foreach (var b in Enum.GetValues<ZoneCore.Hid.PadButton>()) Console.WriteLine($"{b,-12} -> {g.GetButtonMap(b)}");
+                    return 0;
+                }
+                if (!Enum.TryParse<ZoneCore.Hid.PadButton>(a[2], true, out var src)) throw new UsageException($"unknown button '{a[2]}' ({string.Join(" ", Enum.GetNames<ZoneCore.Hid.PadButton>())})");
+                if (a.Length > 3)
+                {
+                    var map = ZoneCore.Hid.ButtonMapping.Parse(a.Skip(3));
+                    settings.SetButtonMap(g, src, map);
+                }
+                Console.WriteLine($"{src,-12} -> {g.GetButtonMap(src)}");
                 return 0;
             }
             case "save":
