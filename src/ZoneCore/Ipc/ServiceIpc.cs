@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using ZoneCore.Ec;
 using ZoneCore.Power;
 
 namespace ZoneCore.Ipc;
@@ -9,11 +10,11 @@ namespace ZoneCore.Ipc;
 public sealed record ServiceRequest(string Cmd, double? Watts = null);
 
 public sealed record ServiceResponse(bool Ok, string? Error = null, TdpReading? Tdp = null, double? DesiredTdp = null,
-    bool Enforce = false, string? Version = null);
+    bool Enforce = false, string? Version = null, FanReading? Fan = null, string? FanError = null);
 
 /// <summary>
 /// Client for ZoneService (\\.\pipe\ZoneControl). Commands:
-///   status                → current SMU reading + desired TDP
+///   status                → current SMU reading + desired TDP + fan (EC, read-only)
 ///   tdp.set  {Watts}      → apply now and keep it applied (after resume / if something else changes it)
 ///   tdp.clear             → stop managing TDP and put back the value from before the service first changed it
 /// </summary>

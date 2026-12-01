@@ -34,13 +34,14 @@ internal static class Program
 internal sealed class ServiceCore : IDisposable
 {
     private readonly TdpKeeper _tdp = new();
+    private readonly FanReader _fan = new();
     private PipeServer? _pipe;
 
     public void Start()
     {
         Log.Write($"ZoneService {typeof(ServiceCore).Assembly.GetName().Version} starting (pid {Environment.ProcessId})");
         _tdp.Start();
-        _pipe = new PipeServer(_tdp);
+        _pipe = new PipeServer(_tdp, _fan);
         _pipe.Start();
     }
 
@@ -52,7 +53,7 @@ internal sealed class ServiceCore : IDisposable
         Log.Write("ZoneService stopped");
     }
 
-    public void Dispose() => _tdp.Dispose();
+    public void Dispose() { _tdp.Dispose(); _fan.Dispose(); }
 }
 
 internal sealed class WinService : ServiceBase

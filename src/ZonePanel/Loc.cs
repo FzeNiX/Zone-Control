@@ -35,6 +35,7 @@ public static class Loc
         ["Khôi phục gốc (TDP · EPP · chế độ nguồn)"] = "Restore original (TDP · EPP · power mode)",
         ["SMU: giới hạn {0} · đang dùng {1} W · {2} °C"] = "SMU: limit {0} · using {1} W · {2} °C",
         ["Đã đặt TDP {0} W"] = "TDP set to {0} W",
+        [" · quạt {0} rpm"] = " · fan {0} rpm",
         ["Áp lại TDP {0} W sau khi thức dậy"] = "Re-applied TDP {0} W after resume",
         ["Không có gì để khôi phục."] = "Nothing to restore.",
         ["Đã huỷ yêu cầu quyền admin."] = "Admin request cancelled.",

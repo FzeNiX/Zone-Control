@@ -22,6 +22,9 @@
     <None Include="..\..\native\ryzenadj\*.dll;..\..\native\ryzenadj\*.sys;..\..\native\ryzenadj\LICENSE*"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
           Link="%(Filename)%(Extension)" Visible="false" />
+    <None Include="..\..\native\pawnio\*.bin;..\..\native\pawnio\COPYING*"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+          Link="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 
 </Project>

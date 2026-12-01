@@ -20,6 +20,7 @@ src/ZoneCore/            thư viện lõi (net8.0-windows)
   Device/Volume          Core Audio IAudioEndpointVolume (loa và mic mặc định)
   Hid/HidDevice          truy cập HID tối giản (SetupAPI + hid.dll), mở chia sẻ
   Hid/ZoneGamepad        giao thức cấu hình firmware tay cầm (GĐ2)
+  Ec/PawnIo, Ec/ZoneEc   đọc EC (quạt, nhiệt độ) qua PawnIO + module ký sẵn LpcIO (GĐ4, chỉ đọc)
   State/RestoreStore     lưu giá trị GỐC trước lần ghi đầu tiên (JSON)
   ZoneSettings           đường ghi duy nhất: lưu giá trị gốc → ghi; Restore() trả lại
 src/zonectl/             CLI
@@ -30,6 +31,8 @@ src/ZonePanel/           side panel WPF (GĐ1)
   Services/Hardware      mọi lệnh phần cứng chạy tuần tự trên thread nền
   Services/Radios        Wi-Fi/Bluetooth qua Windows.Devices.Radios
 tools/fetch-ryzenadj.ps1 tải libryzenadj chính thức vào native/ryzenadj (không commit)
+tools/fetch-pawnio-modules.ps1  tải module PawnIO đã ký (LpcIO.bin) vào native/pawnio (không commit)
+tools/install-service.ps1, uninstall-service.ps1
 reference/               mã dịch ngược app ZOTAC — CHỈ để tra giao thức/hằng số, bị gitignore
 ```
 
@@ -39,6 +42,7 @@ Cần .NET 8 SDK trở lên (máy chạy cần .NET 8 Desktop/Runtime x64, hoặ
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\fetch-ryzenadj.ps1
+powershell -ExecutionPolicy Bypass -File tools\fetch-pawnio-modules.ps1
 dotnet publish src\zonectl -c Release -o artifacts\zonectl
 # self-contained (không cần runtime trên máy):
 dotnet publish src\zonectl -c Release -o artifacts\zonectl-sc --self-contained true
@@ -94,6 +98,25 @@ chung. Service giữ bảng map lâu dài trong khi `zonectl` map/unmap song son
 toàn máy `Global\ZoneControl.RyzenAdj` suốt vòng đời và không bao giờ được giữ lâu (mở → dùng → đóng). Service ZOTAC
 (`ZotacHandheldDatabaseService`) cũng nạp libryzenadj bản cũ và không biết mutex này; các lần chạy song song với nó chưa gây
 lỗi, nhưng nên tắt nó khi GĐ3 thay thế đủ (quạt/chế độ tay cầm còn phụ thuộc nó).
+
+## Quạt / EC (GĐ4, chỉ đọc)
+
+EC của ZONE truy cập qua cổng Super I/O 0x4E/0x4F theo kiểu "EC RAM gián tiếp" của ITE: thanh ghi 0x2E/0x2F
+(index/data), 0x11 = byte cao địa chỉ, 0x10 = byte thấp, 0x12 = dữ liệu. Dùng PawnIO (driver ký, đã cài trên máy) với
+module `LpcIO.bin` (slot 1 = 0x4E/0x4F) — không cần WinRing0. Mỗi chuỗi truy cập giữ mutex
+`Global\Access_ISABUS.HTP.Method` (chuẩn chung của LibreHardwareMonitor/HWiNFO).
+
+| Địa chỉ EC | Ý nghĩa |
+|---|---|
+| 0x44A | 1 = điều khiển quạt bằng tay, 0 = EC tự động |
+| 0x44B | duty quạt 0–255 |
+| 0x462 | nhiệt độ CPU °C |
+| 0x470 | một nhiệt độ khác (°C, đang tìm hiểu) |
+| 0x476/0x477 | tốc độ quạt RPM (byte cao/thấp) — quạt tắt hẳn ở tải thấp (0 rpm) |
+
+`zonectl fan`, `zonectl ec dump 440 64` (hex dump chỉ đọc). Service trả thông tin quạt trong `status`; panel hiện
+"quạt N rpm" ở dòng SMU. **Chưa ghi EC**: service ZOTAC đọc 0x44B mỗi giây qua WinRing0 không khoá, hai chuỗi địa chỉ có
+thể chen nhau; đọc thì chỉ sai số, ghi thì có thể rơi vào ô khác. Điều khiển quạt chỉ làm sau khi tắt service ZOTAC.
 
 ## Cài đặt firmware tay cầm (GĐ2)
 
@@ -171,6 +194,8 @@ sc.exe config ZotacHandheldService start= auto; Start-Service ZotacHandheldServi
 
 | Thành phần | Nguồn | License |
 |---|---|---|
+| PawnIO module LpcIO.bin 0.2.12 | https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12 (sha256 `09698897…af9d`) | LGPL-2.1 |
+| PawnIO driver/PawnIOLib.dll | https://pawnio.eu (cài sẵn trên máy, không phân phối kèm) | GPL-2.0 (driver) |
 | libryzenadj.dll v0.19.0 | https://github.com/FlyGoat/RyzenAdj/releases/tag/v0.19.0 (`libryzenadj-win64.zip`, sha256 `d5c3c35f…dae6`) | LGPL-3.0 (liên kết động) |
 | WinRing0x64.dll/.sys | đi kèm zip RyzenAdj (OpenLibSys) | BSD-style; driver có CVE-2020-14979 — sẽ thay bằng PawnIO ở GĐ4 |
 | inpoutx64.dll | đi kèm zip RyzenAdj | freeware |
@@ -196,5 +221,5 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
   panel đổi TDP không cần admin. Đã cài trên máy 2026-12-01 (`ZoneControlService`, Automatic, LocalSystem,
   tự khởi động lại khi lỗi). Còn: áp lại cài đặt tay cầm, profile theo game, rồi tắt
   `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
-- **GĐ4 (khó):** quạt qua EC (port 0x4E/0x4F, ctrl 0x44A, duty 0x44B, tốc độ 0x476/0x477) bằng PawnIO thay WinRing0;
+- **GĐ4 (đang làm):** đọc quạt/nhiệt độ EC qua PawnIO xong (chỉ đọc). Còn: quạt qua EC (port 0x4E/0x4F, ctrl 0x44A, duty 0x44B, tốc độ 0x476/0x477) bằng PawnIO thay WinRing0;
   map chuột/bàn phím; calibration/cập nhật firmware.

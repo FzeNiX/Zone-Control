@@ -2,6 +2,7 @@ using System.Security.Principal;
 using ZoneCore;
 using ZoneCore.Device;
 using ZoneCore.Hid;
+using ZoneCore.Ec;
 using ZoneCore.Ipc;
 using ZoneCore.Power;
 
@@ -48,12 +49,20 @@ public sealed class Hardware : IDisposable
     /// <summary>TDP can be changed: via ZoneService, or directly when this process is elevated.</summary>
     public static bool TdpAvailable => ServiceAvailable || IsElevated;
 
+    /// <summary>Last fan reading delivered by ZoneService with a status call (null without the service).</summary>
+    public FanReading? LastFan { get; private set; }
+
     /// <summary>Current SMU limits, or null with <paramref name="error"/> explaining why.</summary>
     public Task<(TdpReading? reading, string? error)> ReadTdpAsync() => Run<(TdpReading?, string?)>(() =>
     {
         if (ServiceAvailable)
         {
-            try { return (ServiceClient.CallChecked(new ServiceRequest("status")).Tdp, null); }
+            try
+            {
+                var r = ServiceClient.CallChecked(new ServiceRequest("status"));
+                LastFan = r.Fan;
+                return (r.Tdp, null);
+            }
             catch (ZoneException e) { if (!IsElevated) return (null, e.Message); }
         }
         if (!IsElevated) return (null, "Cần quyền admin để đọc/đặt TDP");

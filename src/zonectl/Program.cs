@@ -1,6 +1,7 @@
 using System.Globalization;
 using ZoneCore;
 using ZoneCore.Device;
+using ZoneCore.Ec;
 using ZoneCore.Ipc;
 using ZoneCore.Power;
 
@@ -18,6 +19,7 @@ internal static class Program
                                               with ZoneService running, 'tdp set <W>' goes through it
                                               (kept applied after sleep); --direct bypasses it
           svc status | svc clear              ZoneService state / stop managing TDP and restore
+          fan                                 fan rpm/duty/mode + CPU temp from the EC (read-only, PawnIO)
           epp get | epp set <0-100> [--ac N] [--dc N]
           powermode get | powermode set efficiency|balanced|performance
           brightness [get] | brightness set <0-100>
@@ -170,6 +172,30 @@ internal static class Program
             case "hid":
                 return RunHid(a, settings);
 
+            case "fan":
+            {
+                FanReading f;
+                if (UseService(a)) f = ServiceClient.CallChecked(new ServiceRequest("fan.get")).Fan!;
+                else { using var ec = ZoneCore.Ec.ZoneEc.Open(); f = ec.ReadFan(); }
+                PrintFan(f);
+                return 0;
+            }
+
+            case "ec" when sub == "dump":
+            {
+                // Read-only EC RAM hex dump (research aid): zonectl ec dump <startHex> <count>
+                ushort start = a.Length > 2 ? Convert.ToUInt16(a[2], 16) : (ushort)0x400;
+                int count = a.Length > 3 ? (int)ParseU(a[3]) : 256;
+                using var ec = ZoneEc.Open();
+                for (int row = 0; row < count; row += 16)
+                {
+                    var sb = new System.Text.StringBuilder($"{start + row:X4}:");
+                    for (int i = 0; i < 16 && row + i < count; i++) sb.Append($" {ec.Read((ushort)(start + row + i)):X2}");
+                    Console.WriteLine(sb);
+                }
+                return 0;
+            }
+
             case "svc" when sub is "get" or "status":
             {
                 if (!ServiceClient.IsRunning()) { Console.WriteLine("ZoneService: not running"); return 1; }
@@ -297,6 +323,11 @@ internal static class Program
     private static void Status()
     {
         Section("TDP", () => PrintTdp(ReadTdp()));
+        Section("Fan", () =>
+        {
+            if (UseService(Array.Empty<string>())) PrintFan(ServiceClient.CallChecked(new ServiceRequest("fan.get")).Fan!);
+            else { using var ec = ZoneCore.Ec.ZoneEc.Open(); PrintFan(ec.ReadFan()); }
+        });
         Section("EPP", () => { var e = Epp.Read(); Console.WriteLine($"EPP        {e.Epp}  (EPP1 {e.Epp1}, scheme {e.Scheme})"); });
         Section("Power mode", PrintPowerMode);
         Section("Battery", () =>
@@ -327,6 +358,9 @@ internal static class Program
     }
 
     private static string F(double? v, string fmt = "0.0") => v is double d ? d.ToString(fmt, CultureInfo.InvariantCulture) : "n/a";
+
+    private static void PrintFan(FanReading f) =>
+        Console.WriteLine($"Fan        {f.Rpm} rpm, duty {f.DutyPercent}% (raw {f.DutyRaw}), {(f.ManualControl ? "manual" : "auto (EC)")}, CPU {f.CpuTempC} C");
 
     private static void PrintPowerMode()
     {

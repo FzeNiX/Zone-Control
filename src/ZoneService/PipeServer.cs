@@ -15,11 +15,12 @@ internal sealed class PipeServer
 {
     private const int MaxInstances = 4;
     private readonly TdpKeeper _tdp;
+    private readonly FanReader _fan;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Task> _loops = new();
     private string? _lastError;
 
-    public PipeServer(TdpKeeper tdp) => _tdp = tdp;
+    public PipeServer(TdpKeeper tdp, FanReader fan) { _tdp = tdp; _fan = fan; }
 
     public void Start()
     {
@@ -84,7 +85,16 @@ internal sealed class PipeServer
             switch (req.Cmd)
             {
                 case "status":
-                    return new ServiceResponse(true, Tdp: _tdp.Read(), DesiredTdp: _tdp.Desired, Enforce: _tdp.Enforce, Version: version);
+                {
+                    var (fan, fanErr) = _fan.Read();
+                    return new ServiceResponse(true, Tdp: _tdp.Read(), DesiredTdp: _tdp.Desired, Enforce: _tdp.Enforce, Version: version,
+                        Fan: fan, FanError: fanErr);
+                }
+                case "fan.get":
+                {
+                    var (fan, fanErr) = _fan.Read();
+                    return new ServiceResponse(fan != null, fanErr, Fan: fan, FanError: fanErr, Version: version);
+                }
                 case "tdp.set" when req.Watts is double w:
                     _tdp.Set(w);
                     return new ServiceResponse(true, Tdp: _tdp.Read(), DesiredTdp: _tdp.Desired, Enforce: _tdp.Enforce, Version: version);

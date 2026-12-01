@@ -379,7 +379,8 @@ public partial class MainWindow : Window
                 }
                 var l = tdp.Limits;
                 string lim = l.Stapm == l.Fast && l.Fast == l.Slow ? $"{l.Stapm:0.#} W" : $"{l.Stapm:0.#}/{l.Fast:0.#}/{l.Slow:0.#} W";
-                TdpLiveText.Text = L("SMU: giới hạn {0} · đang dùng {1} W · {2} °C", lim, $"{tdp.StapmValue:0.0}", $"{tdp.TctlTemp:0}");
+                TdpLiveText.Text = L("SMU: giới hạn {0} · đang dùng {1} W · {2} °C", lim, $"{tdp.StapmValue:0.0}", $"{tdp.TctlTemp:0}")
+                    + (_hw.LastFan is { } fan ? L(" · quạt {0} rpm", fan.Rpm) : "");
             }
             else if (tdpErr != null)
             {
