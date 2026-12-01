@@ -29,4 +29,9 @@
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\zone-controller.svg" LogicalName="ZonePanel.zone-controller.svg" />
+    <None Include="..\..\assets\zone-controller.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="zone-controller.LICENSE.txt" Visible="false" />
+  </ItemGroup>
+
 </Project>

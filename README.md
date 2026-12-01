@@ -188,6 +188,7 @@ tools/            publish / install / fetch scripts, icon generator
 | [RyzenAdj](https://github.com/FlyGoat/RyzenAdj) (`libryzenadj`) | fallback TDP backend | LGPL-3.0 (dynamically loaded) |
 | [ViGEmBus](https://github.com/nefarius/ViGEmBus), [HidHide](https://github.com/nefarius/HidHide) | gyro aim (installed separately) | BSD-3-Clause / MIT |
 | [Nefarius.ViGEm.Client](https://github.com/nefarius/ViGEm.NET) | virtual pad client | MIT |
+| [ZOTAC ZONE illustration](https://github.com/victor-borges/handheld-controller-glyphs) (victor-borges/handheld-controller-glyphs) | drawing in the button mapper (`assets/zone-controller.svg`) | MIT (`assets/zone-controller.LICENSE.txt`) |
 | System.Management, System.ServiceProcess.ServiceController, System.Threading.AccessControl | .NET packages | MIT |
 
 Protocol constants were learned by studying how the stock software talks to the hardware; no ZOTAC code is included.

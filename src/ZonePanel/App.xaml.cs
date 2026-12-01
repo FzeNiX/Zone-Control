@@ -56,6 +56,14 @@ public partial class App : Application
             return;
         }
 
+        if (args.Contains("--svg-bounds"))
+        {
+            foreach (var l in SvgArt.Bounds()) Console.WriteLine(l);
+            Console.Out.Flush();
+            Shutdown();
+            return;
+        }
+
         int hk = args.IndexOf("--hotkey-test");
         if (hk >= 0)
         {
