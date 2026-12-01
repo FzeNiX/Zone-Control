@@ -22,6 +22,8 @@ public sealed record ServiceResponse(bool Ok, string? Error = null, TdpReading? 
 ///   fan.set {FanMode: auto|fixed|curve, FanDuty?}  → fan control (auto = EC's own curve)
 ///   pad.hide {Pid}        → hide the physical gamepad from every process except Pid (HidHide); undone when Pid exits
 ///   pad.show              → make it visible again
+///   panel.quit {Pid}      → the user closed the panel on purpose; the service will not restart it in that session
+///                           until the next logon/unlock
 /// </summary>
 public static class ServiceClient
 {

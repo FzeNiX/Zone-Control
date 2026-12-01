@@ -36,6 +36,7 @@ internal sealed class ServiceCore : IDisposable
     private readonly TdpKeeper _tdp = new();
     private readonly FanReader _fan = new();
     private readonly HideKeeper _hide = new();
+    private readonly PanelLauncher _launcher = new();
     private PipeServer? _pipe;
 
     public void Start()
@@ -44,12 +45,14 @@ internal sealed class ServiceCore : IDisposable
         _tdp.Start();
         _fan.Start();
         _hide.Start();
-        _pipe = new PipeServer(_tdp, _fan, _hide);
+        _launcher.Start();
+        _pipe = new PipeServer(_tdp, _fan, _hide, _launcher);
         _pipe.Start();
     }
 
     public void OnResume() { _fan.OnResume(); _tdp.OnResume(); }
     public void OnSuspend() => _fan.OnSuspend();
+    public void OnSessionChange(uint sessionId, string why) => _launcher.OnSessionChange(sessionId, why);
 
     public void Stop()
     {
@@ -57,7 +60,7 @@ internal sealed class ServiceCore : IDisposable
         Log.Write("ZoneService stopped");
     }
 
-    public void Dispose() { _hide.Dispose(); _fan.Dispose(); _tdp.Dispose(); }
+    public void Dispose() { _launcher.Dispose(); _hide.Dispose(); _fan.Dispose(); _tdp.Dispose(); }
 }
 
 internal sealed class WinService : ServiceBase
@@ -68,12 +71,19 @@ internal sealed class WinService : ServiceBase
     {
         ServiceName = Program.ServiceName;
         CanHandlePowerEvent = true;
+        CanHandleSessionChangeEvent = true;
         CanShutdown = true;
     }
 
     protected override void OnStart(string[] args) => _core.Start();
     protected override void OnStop() { _core.Stop(); _core.Dispose(); }
     protected override void OnShutdown() => OnStop();
+
+    protected override void OnSessionChange(SessionChangeDescription d)
+    {
+        if (d.Reason is SessionChangeReason.SessionLogon or SessionChangeReason.SessionUnlock or SessionChangeReason.ConsoleConnect)
+            _core.OnSessionChange((uint)d.SessionId, d.Reason.ToString());
+    }
 
     protected override bool OnPowerEvent(PowerBroadcastStatus status)
     {

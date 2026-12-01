@@ -17,11 +17,12 @@ internal sealed class PipeServer
     private readonly TdpKeeper _tdp;
     private readonly FanReader _fan;
     private readonly HideKeeper _hide;
+    private readonly PanelLauncher _launcher;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Task> _loops = new();
     private string? _lastError;
 
-    public PipeServer(TdpKeeper tdp, FanReader fan, HideKeeper hide) { _tdp = tdp; _fan = fan; _hide = hide; }
+    public PipeServer(TdpKeeper tdp, FanReader fan, HideKeeper hide, PanelLauncher launcher) { _tdp = tdp; _fan = fan; _hide = hide; _launcher = launcher; }
 
     public void Start()
     {
@@ -113,6 +114,9 @@ internal sealed class PipeServer
                     var devs = _hide.Hide(pid);
                     return new ServiceResponse(true, Error: string.Join(" | ", devs), Version: version);
                 }
+                case "panel.quit" when req.Pid is int qpid:
+                    _launcher.UserQuit(qpid);
+                    return new ServiceResponse(true, Version: version);
                 case "pad.show":
                     _hide.Release("client request");
                     return new ServiceResponse(true, Version: version);

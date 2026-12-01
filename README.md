@@ -29,7 +29,7 @@ English and Vietnamese UI.
 | **Basic** | Wi-Fi, Bluetooth, speaker mute, mic mute, stats overlay toggle, brightness, volume, per-game profile |
 | **Performance** | Windows power mode, **TDP** 8–28 W (slider + presets), CPU EPP, **fan** (EC auto / temperature curve / fixed %) |
 | **Controller** | vibration strength, stick dead zone, gyro aim on/off, RGB lighting (effect, brightness, speed, colour), save to controller |
-| **Buttons** | **remap any of 24 buttons** (back buttons M1/M2, touchpad directions, face/shoulder/trigger buttons…) to controller buttons, keys, key combos, mouse buttons or wheel; **dial** functions; **gyro aim** options |
+| **Buttons** | remap the **back buttons M1/M2** to a controller button, key, mouse button/wheel or a combo of two; **dial** functions; **gyro aim** options. (All 24 buttons can be remapped with `zonectl hid map`.) |
 
 - **Gyro aim** — hold **L2** (configurable) and the gyro moves the right stick. The physical pad is mirrored to a
   virtual Xbox 360 pad (ViGEmBus) and hidden from games (HidHide); it is un-hidden automatically if the panel exits.
@@ -73,9 +73,11 @@ zonectl restore all                  # undo every change zonectl made
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-   It checks the prerequisites (warns only), installs `zonectl` and `zonepanel` to `C:\Tools\…`, the service to
-   `C:\Program Files\ZoneControl\service`, and starts the panel at sign-in. Run it again to update; your settings,
-   game profiles and restore data are kept.
+   It checks the prerequisites (warns only), installs `zonectl` and `zonepanel` to `C:\Tools\…` and the service to
+   `C:\Program Files\ZoneControl\service`. The service starts the panel in your session at sign-in/unlock and
+   restarts it if it is missing (Explorer's startup apps are postponed under the Xbox full-screen experience, so
+   they are not used). *Exit panel* keeps it closed until the next sign-in/unlock. Run `install.ps1` again to update;
+   your settings, game profiles and restore data are kept.
 
 ### Replacing the ZOTAC software
 
@@ -94,7 +96,6 @@ Undo with `start= auto` + `Start-Service`. Nothing of ZOTAC's is deleted.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall-service.ps1     # gives TDP back, removes the service + its data
-Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name ZonePanel
 Remove-Item C:\Tools\zonepanel, C:\Tools\zonectl -Recurse
 ```
 
@@ -114,7 +115,8 @@ again after editing):
 | `dials` | `left`, `right` (brightness/volume/tdp/rgb/scroll/media/none), `volumeStep`, `brightnessStep`, `invert` |
 
 Per-game profiles live in `C:\Tools\zonepanel\profiles.json`; the fan curve in `C:\ProgramData\ZoneControl\fan.json`
-(`[°C, %]` points); the service log in `C:\ProgramData\ZoneControl\service.log`.
+(`[°C, %]` points); the service log in `C:\ProgramData\ZoneControl\service.log`, the panel log in
+`%LOCALAPPDATA%\ZoneControl\panel.log`; panel autostart in `C:\ProgramData\ZoneControl\launcher.json`.
 
 ## How it works
 

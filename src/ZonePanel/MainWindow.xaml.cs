@@ -259,15 +259,14 @@ public partial class MainWindow : Window
 
     // ───────────────────────── button mapping tab ─────────────────────────
 
+    /// <summary>The side panel only remaps the two back buttons (full remapping is for a dedicated full-screen editor / zonectl).</summary>
     private static readonly (PadButton b, string label)[] Sources =
     {
-        (PadButton.M1, "M1"), (PadButton.M2, "M2"), (PadButton.LB, "LB"), (PadButton.RB, "RB"),
-        (PadButton.LT, "LT"), (PadButton.RT, "RT"), (PadButton.A, "A"), (PadButton.B, "B"),
-        (PadButton.X, "X"), (PadButton.Y, "Y"), (PadButton.Up, "↑"), (PadButton.Down, "↓"),
-        (PadButton.Left, "←"), (PadButton.Right, "→"), (PadButton.LS, "LS"), (PadButton.RS, "RS"),
-        (PadButton.LTouchUp, "◧↑"), (PadButton.LTouchDown, "◧↓"), (PadButton.LTouchLeft, "◧←"), (PadButton.LTouchRight, "◧→"),
-        (PadButton.RTouchUp, "◨↑"), (PadButton.RTouchDown, "◨↓"), (PadButton.RTouchLeft, "◨←"), (PadButton.RTouchRight, "◨→"),
+        (PadButton.M1, "M1 (sau trái)"), (PadButton.M2, "M2 (sau phải)"),
     };
+
+    /// <summary>A back button becomes one target or a combo of at most two.</summary>
+    private const int MaxTargets = 2;
 
     /// <summary>(token understood by ButtonMapping.Parse, label).</summary>
     private static readonly (string token, string label)[] Targets =
@@ -279,6 +278,7 @@ public partial class MainWindow : Window
     };
 
     private PadButton _mapSource = PadButton.M1;
+    private readonly List<ToggleButton> _targetOrder = new();
 
     private void BuildMapControls()
     {
@@ -286,7 +286,7 @@ public partial class MainWindow : Window
         var tile = (Style)FindResource("Tile");
         foreach (var (b, label) in Sources)
         {
-            var r = new RadioButton { Style = seg, GroupName = "src", Content = label, Tag = b, MinHeight = 34, FontSize = 13, Padding = new Thickness(1), Margin = new Thickness(2) };
+            var r = new RadioButton { Style = seg, GroupName = "src", Content = L(label), Tag = b, MinHeight = 40, FontSize = 14, Padding = new Thickness(1), Margin = new Thickness(2) };
             r.Checked += (_, _) => { _mapSource = (PadButton)r.Tag; if (!_suppress) _ = LoadMapping(); };
             SrcGrid.Children.Add(r);
         }
@@ -294,6 +294,19 @@ public partial class MainWindow : Window
         foreach (var (token, label) in Targets)
         {
             var t = new ToggleButton { Style = tile, Content = label, Tag = token, MinHeight = 34, FontSize = 12, Padding = new Thickness(1), Margin = new Thickness(2), Background = (Brush)FindResource("CardHi") };
+            t.Checked += (_, _) =>
+            {
+                // Keep at most MaxTargets selected: the newest wins, the oldest is released.
+                if (_suppress) return;
+                _targetOrder.Remove(t); _targetOrder.Add(t);
+                while (_targetOrder.Count(x => x.IsChecked == true) > MaxTargets)
+                {
+                    var oldest = _targetOrder.First(x => x.IsChecked == true);
+                    _targetOrder.Remove(oldest);
+                    oldest.IsChecked = false;
+                }
+            };
+            t.Unchecked += (_, _) => _targetOrder.Remove(t);
             TgtGrid.Children.Add(t);
         }
         foreach (var (act, label) in new[] { ("LT", "L2"), ("RT", "R2"), ("LB", "L1"), ("RB", "R1"), ("always", L("Luôn")), ("invx", L("Đảo X")), ("invy", L("Đảo Y")) })
@@ -323,7 +336,15 @@ public partial class MainWindow : Window
     private void ShowMapping(ButtonMapping m)
     {
         var tokens = m.Tokens.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (ToggleButton t in TgtGrid.Children) t.IsChecked = tokens.Contains((string)t.Tag);
+        bool prev = _suppress;
+        _suppress = true;
+        _targetOrder.Clear();
+        foreach (ToggleButton t in TgtGrid.Children)
+        {
+            t.IsChecked = tokens.Contains((string)t.Tag);
+            if (t.IsChecked == true) _targetOrder.Add(t);
+        }
+        _suppress = prev;
         var label = Sources.First(s => s.b == _mapSource).label;
         MapCurrent.Text = $"{label} → {(m.IsEmpty ? L("(không làm gì)") : m.ToString())}" + (m.HasUnknownParts ? L(" · có phần chưa giải mã, Áp dụng sẽ thay thế") : "");
     }
@@ -808,7 +829,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private void Exit_Click(object sender, RoutedEventArgs e) => App.Quit();
+    private void Exit_Click(object sender, RoutedEventArgs e) => App.QuitByUser();
 
     private void Elevate_Click(object sender, RoutedEventArgs e)
     {

@@ -19,7 +19,16 @@ public partial class App : Application
     public static void Quit()
     {
         Quitting = true;
+        PanelLog.Write("quit");
         Current.Shutdown();
+    }
+
+    /// <summary>"Exit panel": also tell ZoneService not to start the panel again until the next logon/unlock.</summary>
+    public static void QuitByUser()
+    {
+        try { ZoneCore.Ipc.ServiceClient.Call(new ZoneCore.Ipc.ServiceRequest("panel.quit", Pid: Environment.ProcessId), 2000); }
+        catch (Exception) { /* service not running: nothing would restart us anyway */ }
+        Quit();
     }
 
     private Mutex? _mutex;
@@ -29,6 +38,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        PanelLog.Write($"start pid {Environment.ProcessId} session {System.Diagnostics.Process.GetCurrentProcess().SessionId} args '{string.Join(' ', e.Args)}'");
+        DispatcherUnhandledException += (_, ex) => { PanelLog.Write("UI exception: " + ex.Exception); };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => PanelLog.Write("fatal: " + ex.ExceptionObject);
         var args = e.Args.Select(a => a.ToLowerInvariant()).ToList();
         var config = PanelConfig.Load();
         Loc.Init(args.IndexOf("--lang") is int li && li >= 0 && li + 1 < args.Count ? args[li + 1] : config.Language);
@@ -87,6 +99,13 @@ public partial class App : Application
         }
 
         _mutex = new Mutex(true, Prefix + ".Instance", out bool first);
+        if (!first && args.Contains("--hidden"))
+        {
+            // Autostart/watchdog start while a panel already runs: nothing to do (do not pop it up).
+            PanelLog.Write("already running; --hidden start ignored");
+            Shutdown();
+            return;
+        }
         if (!first)
         {
             string which = args.Contains("--exit") ? ".Exit" : args.Contains("--toggle") ? ".Toggle" : ".Show";

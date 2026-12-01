@@ -48,17 +48,16 @@ if (-not (Get-Service $name -ErrorAction SilentlyContinue)) {
 }
 sc.exe description $name "ZoneControl: TDP, fan, controller hiding for gyro aim; IPC \\.\pipe\ZoneControl." | Out-Null
 sc.exe failure $name reset= 86400 actions= restart/5000/restart/5000/""/0 | Out-Null
-Start-Service $name
-"service -> $ServiceDir ($((Get-Service $name).Status))"
+# (the service is started below, after launcher.json is written)
 
-# ---- panel autostart for the current user
+# ---- panel autostart: ZoneService starts it in the signed-in user's session (logon, unlock, every 10 s if missing).
+# Explorer's Run key is not used: it is postponed while the Xbox full-screen experience is the front end.
 $panel = Join-Path $ToolsDir "zonepanel\zonepanel.exe"
-if (-not $NoAutostart) {
-    Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name ZonePanel -Value "`"$panel`" --hidden"
-    "autostart -> HKCU Run\ZonePanel"
-}
+Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name ZonePanel -ErrorAction SilentlyContinue
+$launcher = @{ Enabled = (-not $NoAutostart); Path = $panel; Arguments = "--hidden" } | ConvertTo-Json
+New-Item -ItemType Directory -Force "$env:ProgramData\ZoneControl" | Out-Null
+Set-Content -Encoding utf8 "$env:ProgramData\ZoneControl\launcher.json" $launcher
+"autostart -> started by ZoneService (launcher.json, enabled=$(-not $NoAutostart))"
 
-# ---- start the panel only when this is the interactive desktop session (not over SSH)
-$console = (Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -First 1).SessionId
-if ($console -eq [Diagnostics.Process]::GetCurrentProcess().SessionId) { Start-Process $panel -ArgumentList "--hidden"; "panel started" }
-else { "panel not started (not the desktop session): it starts at next sign-in or run $panel" }
+Start-Service $name
+"service -> $ServiceDir ($((Get-Service $name).Status)); it starts the panel within ~10 s"
