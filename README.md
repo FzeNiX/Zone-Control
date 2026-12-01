@@ -17,7 +17,9 @@ src/ZoneCore/            thư viện lõi (net8.0-windows)
   Power/PowerMode        Windows power mode = overlay scheme (Efficiency/Balanced/Performance)
   Device/Battery         GetSystemPowerStatus + WMI root\WMI BatteryStatus/FullChargedCapacity
   Device/Brightness      WMI WmiMonitorBrightness(Methods)
-  Device/Volume          Core Audio IAudioEndpointVolume (thiết bị phát mặc định)
+  Device/Volume          Core Audio IAudioEndpointVolume (loa và mic mặc định)
+  Hid/HidDevice          truy cập HID tối giản (SetupAPI + hid.dll), mở chia sẻ
+  Hid/ZoneGamepad        giao thức cấu hình firmware tay cầm (GĐ2)
   State/RestoreStore     lưu giá trị GỐC trước lần ghi đầu tiên (JSON)
   ZoneSettings           đường ghi duy nhất: lưu giá trị gốc → ghi; Restore() trả lại
 src/zonectl/             CLI
@@ -71,6 +73,31 @@ Lưu ý:
 - EPP đọc/ghi là giá trị trong power scheme; power mode overlay của Windows có thể còn điều chỉnh EPP thực tế.
 - Power mode overlay chỉ áp dụng khi plan là Balanced.
 
+## Cài đặt firmware tay cầm (GĐ2)
+
+Kênh cấu hình: interface `mi_03` của VID 0x1EE9 (hoặc 0x1E19) PID 0x1590, collection usage 1/0, output/input report 65 byte
+(report ID 0). Gói 64 byte: `[0]=0xE1`, `[2]`=số thứ tự, `[3]=60`, `[4]`=lệnh, `[5..61]`=tham số, `[62..63]`=CRC-16
+big-endian trên byte 4..61 (CRC-16/CCITT đảo bit, poly 0x8408, init 0). Phản hồi về input report cùng lệnh ở `[4]`.
+
+```
+zonectl hid list | hid info
+zonectl hid deadzone set 10 85 10 85     # cần trái/phải: vùng chết tâm, vùng chết rìa (%)
+zonectl hid trigger set 2 100 2 100      # cò trái/phải: đầu, cuối (%)
+zonectl hid vibration set 100 100        # rung trái/phải 0-100
+zonectl hid led set --effect rainbow --speed normal --brightness 75
+zonectl hid colors 0 set FF8800          # bộ màu 0 hoặc 1: 1 màu cho cả 10 LED, hoặc 10 màu
+zonectl hid curve 0                      # đường cong cần trái (4 điểm x,y)
+zonectl hid save                         # ghi vào flash của tay cầm
+zonectl restore hid-deadzone             # (hoặc restore all)
+```
+
+- Thay đổi chỉ nằm trong RAM của tay cầm tới khi tắt máy, trừ khi chạy `hid save`. Mỗi lệnh ghi lưu giá trị gốc như GĐ0.
+- Đọc/ghi được ngay cả khi `ZotacHandheldDatabaseService` đang chạy (mở HID chế độ chia sẻ, mỗi handle nhận bản sao phản hồi).
+  Nhưng service đó có CSDL profile riêng và sẽ ghi đè khi đổi profile/khởi động lại/thức dậy — dứt điểm ở GĐ3.
+- Rung: firmware chỉ dùng 2 byte đầu của lệnh (trái/phải); app gốc cũng vậy.
+- Đã thử trên máy (fw 1.3.9.1, hw 1.5.0): đọc toàn bộ; ghi + đọc lại + khôi phục vùng chết cần/cò, rung, LED, màu.
+  Chưa thử: hiệu ứng đèn nhìn bằng mắt, `hid save`, đổi profile, map nút.
+
 ## zonepanel (GĐ1)
 
 ```powershell
@@ -80,10 +107,10 @@ Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
 
 - Bám mép phải màn hình chính, cao bằng vùng làm việc (trừ taskbar), luôn nằm trên, không hiện ở taskbar/Alt-Tab
   (WS_EX_TOOLWINDOW), ẩn khi bấm ra ngoài, Esc/B hoặc bấm lại nút ZOTAC.
-- **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.8). Rộng thật = `width` × `uiScale`
-  (mặc định 460 × 1.8 = 828 px). Windows để 150% hay 100% đều không ảnh hưởng.
+- **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.6). Rộng thật = `width` × `uiScale`
+  (mặc định 460 × 1.6 = 736 px). Windows để 150% hay 100% đều không ảnh hưởng.
 - Hai tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng) và **Hiệu năng** (chế độ nguồn, TDP, EPP, khôi phục);
-  LB/RB hoặc PageUp/PageDown để chuyển. Ở 1.8× mỗi tab vừa một màn hình 1080p, không phải cuộn.
+  LB/RB hoặc PageUp/PageDown để chuyển. Ở 1.6× (tới khoảng 1.9×) mỗi tab vừa một màn hình 1080p, không phải cuộn.
 - Nội dung: đồng hồ, pin, Wi-Fi, Bluetooth, tắt loa, tắt mic, độ sáng, âm lượng, chế độ nguồn Windows,
   TDP (slider + preset), EPP, "Khôi phục gốc" (TDP/EPP/chế độ nguồn về giá trị trước lần đổi đầu tiên), "Thoát panel".
 - Điều khiển: cảm ứng/chuột; bàn phím mũi tên/Enter/Space/Esc; tay cầm D-pad hoặc cần trái = di chuyển
@@ -139,7 +166,7 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
 - **GĐ0 (xong):** ZoneCore + zonectl — TDP, EPP, power mode, pin, độ sáng, âm lượng, có khôi phục.
 - **GĐ1 (xong, chờ kiểm tra trên màn hình):** side panel `zonepanel` (WPF), bật bằng nút ZOTAC, dùng ZoneCore trực tiếp;
   vẫn chạy cạnh service ZOTAC. QuickSetting gốc chưa bị tắt.
-- **GĐ2:** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
+- **GĐ2 (lõi + CLI xong):** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
   RGB Spectra, deadzone, độ nhạy, rung, profile. Khi thử phải dừng `ZotacHandheldDatabaseService` để tránh tranh HID.
 - **GĐ3:** service riêng (chạy SYSTEM, IPC named pipe với overlay) thay `ZotacHandheldDatabaseService` +
   `ZotacHandheldService`; áp profile theo game, tự áp lại TDP sau sleep/resume.

@@ -1,4 +1,5 @@
 using ZoneCore.Device;
+using ZoneCore.Hid;
 using ZoneCore.Power;
 using ZoneCore.State;
 
@@ -11,9 +12,16 @@ namespace ZoneCore;
 public sealed class ZoneSettings
 {
     public const string KeyTdp = "tdp", KeyEpp = "epp", KeyPowerMode = "powermode", KeyBrightness = "brightness", KeyVolume = "volume";
-    public static readonly string[] AllKeys = { KeyTdp, KeyEpp, KeyPowerMode, KeyBrightness, KeyVolume };
+    public const string KeyHidDeadzone = "hid-deadzone", KeyHidTrigger = "hid-trigger", KeyHidVibration = "hid-vibration",
+        KeyHidLed = "hid-led", KeyHidColors0 = "hid-colors0", KeyHidColors1 = "hid-colors1";
+    public static readonly string[] AllKeys =
+    {
+        KeyTdp, KeyEpp, KeyPowerMode, KeyBrightness, KeyVolume,
+        KeyHidDeadzone, KeyHidTrigger, KeyHidVibration, KeyHidLed, KeyHidColors0, KeyHidColors1,
+    };
 
     public sealed record VolumeState(int Percent, bool Muted);
+    public sealed record LedState(byte Brightness, LightEffect Effect, LightSpeed Speed);
 
     public RestoreStore Store { get; }
 
@@ -55,6 +63,27 @@ public sealed class ZoneSettings
         Volume.Set(percent, mute);
     }
 
+    // Controller firmware settings (volatile until ZoneGamepad.SaveConfig).
+    public void SetStickDeadzone(ZoneGamepad g, StickDeadzone d) { Store.CaptureIfAbsent(KeyHidDeadzone, g.GetStickDeadzone); g.SetStickDeadzone(d); }
+    public void SetTriggerDeadzone(ZoneGamepad g, TriggerDeadzone d) { Store.CaptureIfAbsent(KeyHidTrigger, g.GetTriggerDeadzone); g.SetTriggerDeadzone(d); }
+    public void SetVibration(ZoneGamepad g, Vibration v) { Store.CaptureIfAbsent(KeyHidVibration, g.GetVibration); g.SetVibration(v); }
+
+    public void SetLed(ZoneGamepad g, byte? brightness, LightEffect? effect, LightSpeed? speed)
+    {
+        Store.CaptureIfAbsent(KeyHidLed, () => ReadLed(g));
+        if (effect is { } e) g.SetLightEffect(e);
+        if (speed is { } s) g.SetLightSpeed(s);
+        if (brightness is { } b) g.SetLedBrightness(b);
+    }
+
+    public void SetLedColors(ZoneGamepad g, int set, IReadOnlyList<Rgb> colors)
+    {
+        Store.CaptureIfAbsent(set == 0 ? KeyHidColors0 : KeyHidColors1, () => g.GetLedColors(set));
+        g.SetLedColors(set, colors);
+    }
+
+    public static LedState ReadLed(ZoneGamepad g) => new(g.GetLedBrightness(), g.GetLightEffect(), g.GetLightSpeed());
+
     /// <summary>Restores the given keys (default: all stored). Returns one line per key; failed keys stay stored.</summary>
     public IReadOnlyList<string> Restore(IEnumerable<string>? keys = null)
     {
@@ -70,6 +99,11 @@ public sealed class ZoneSettings
                     KeyPowerMode when Store.TryGet<Guid>(key, out var g) => Do(() => PowerMode.SetOverlay(g), $"power mode {PowerMode.Classify(g)} ({g})"),
                     KeyBrightness when Store.TryGet<int>(key, out var b) => Do(() => Brightness.Set(b), $"brightness {b}%"),
                     KeyVolume when Store.TryGet<VolumeState>(key, out var v) => Do(() => Volume.Set(v.Percent, v.Muted), $"volume {v.Percent}% muted={v.Muted}"),
+                    KeyHidDeadzone when Store.TryGet<StickDeadzone>(key, out var dz) => Hid(g => g.SetStickDeadzone(dz), $"stick deadzone {dz}"),
+                    KeyHidTrigger when Store.TryGet<TriggerDeadzone>(key, out var td) => Hid(g => g.SetTriggerDeadzone(td), $"trigger deadzone {td}"),
+                    KeyHidVibration when Store.TryGet<Vibration>(key, out var vb) => Hid(g => g.SetVibration(vb), $"vibration {vb}"),
+                    KeyHidLed when Store.TryGet<LedState>(key, out var led) => Hid(g => { g.SetLightEffect(led.Effect); g.SetLightSpeed(led.Speed); g.SetLedBrightness(led.Brightness); }, $"LED {led}"),
+                    KeyHidColors0 or KeyHidColors1 when Store.TryGet<Rgb[]>(key, out var cols) => Hid(g => g.SetLedColors(key == KeyHidColors0 ? 0 : 1, cols), $"LED colours {string.Join(" ", cols.Select(c => c.ToString()))}"),
                     _ => null,
                 };
                 if (msg is null) { results.Add($"{key}: nothing stored"); continue; }
@@ -85,4 +119,11 @@ public sealed class ZoneSettings
     }
 
     private static string Do(Action a, string text) { a(); return text; }
+
+    private static string Hid(Action<ZoneGamepad> a, string text)
+    {
+        using var g = ZoneGamepad.Open();
+        a(g);
+        return text;
+    }
 }

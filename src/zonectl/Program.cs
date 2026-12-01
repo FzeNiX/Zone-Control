@@ -19,7 +19,19 @@ internal static class Program
           brightness [get] | brightness set <0-100>
           volume [get] | volume set <0-100> | volume mute | volume unmute
           saved                               originals stored before first change
-          restore [all|tdp|epp|powermode|brightness|volume]
+          restore [all|<key> ...]             keys: tdp epp powermode brightness volume
+                                              hid-deadzone hid-trigger hid-vibration hid-led hid-colors0 hid-colors1
+
+        controller firmware (HID; changes last until power-off unless 'hid save'):
+          hid list | hid info
+          hid deadzone [set <Lin> <Lout> <Rin> <Rout>]     % (inner = centre, outer = edge)
+          hid trigger  [set <Lstart> <Lend> <Rstart> <Rend>]
+          hid vibration [set <left> <right>]  0-100
+          hid led [set [--brightness 0|25|50|75|100] [--effect rainbow|breathe|stars|fade|dance|flash|wink|random|off]
+                       [--speed slow|normal|fast]]
+          hid colors <0|1> [set RRGGBB (one for all) | 10 x RRGGBB]
+          hid curve <0|1>                     stick response curve (4 x,y points)
+          hid save                            write current settings to controller flash
         """;
 
     private static int Main(string[] args)
@@ -30,6 +42,11 @@ internal static class Program
             return Run(args);
         }
         catch (ZoneException e)
+        {
+            Console.Error.WriteLine("error: " + e.Message);
+            return 1;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine("error: " + e.Message);
             return 1;
@@ -138,12 +155,100 @@ internal static class Program
                 return lines.Any(l => l.Contains("FAILED")) ? 1 : 0;
             }
 
+            case "hid":
+                return RunHid(a, settings);
+
             case "help" or "-h" or "--help" or "/?":
                 Console.WriteLine(Usage);
                 return 0;
             default:
                 Console.Error.WriteLine(Usage);
                 return 2;
+        }
+    }
+
+    private static int RunHid(string[] a, ZoneSettings settings)
+    {
+        string what = a.Length > 1 ? a[1].ToLowerInvariant() : "info";
+        if (what == "list")
+        {
+            foreach (var i in ZoneCore.Hid.ZoneGamepad.ListInterfaces())
+                Console.WriteLine($"{i.Vid:X4}:{i.Pid:X4} usage {i.UsagePage:X}/{i.Usage:X} in={i.InputLength} out={i.OutputLength} feat={i.FeatureLength}  {i.Path}");
+            return 0;
+        }
+        using var g = ZoneCore.Hid.ZoneGamepad.Open();
+        bool set = a.Length > 2 && a[2].Equals("set", StringComparison.OrdinalIgnoreCase);
+        byte[] Bytes(int from, int n)
+        {
+            if (a.Length < from + n) throw new UsageException($"need {n} values");
+            return a.Skip(from).Take(n).Select(x => (byte)ParseU(x)).ToArray();
+        }
+        switch (what)
+        {
+            case "info":
+            {
+                var i = g.GetInfo();
+                Console.WriteLine($"Controller  {i.Vid:X4}:{i.Pid:X4} id {i.DeviceId:X16} fw {i.Firmware} hw {i.Hardware} LED zones {i.LedZones}");
+                Console.WriteLine($"Profile     {g.GetProfile()} of {g.GetProfileCount()}");
+                Console.WriteLine($"Stick DZ    {g.GetStickDeadzone()}");
+                Console.WriteLine($"Trigger DZ  {g.GetTriggerDeadzone()}");
+                Console.WriteLine($"Vibration   {g.GetVibration()}");
+                Console.WriteLine($"Cursor spd  {g.GetCursorSpeed()}");
+                Console.WriteLine($"LED         {ZoneSettings.ReadLed(g)}");
+                for (int k = 0; k < 2; k++) Console.WriteLine($"Colours {k}   {string.Join(" ", g.GetLedColors(k).Select(c => c.ToString()))}");
+                for (int k = 0; k < 2; k++) Console.WriteLine($"Curve {(k == 0 ? "L" : "R")}     {string.Join(",", g.GetStickCurve(k).Points)}");
+                return 0;
+            }
+            case "deadzone":
+                if (set) { var b = Bytes(3, 4); settings.SetStickDeadzone(g, new(b[0], b[1], b[2], b[3])); }
+                Console.WriteLine($"Stick DZ    {g.GetStickDeadzone()}");
+                return 0;
+            case "trigger":
+                if (set) { var b = Bytes(3, 4); settings.SetTriggerDeadzone(g, new(b[0], b[1], b[2], b[3])); }
+                Console.WriteLine($"Trigger DZ  {g.GetTriggerDeadzone()}");
+                return 0;
+            case "vibration":
+                if (set) { var b = Bytes(3, 2); settings.SetVibration(g, new(b[0], b[1])); }
+                Console.WriteLine($"Vibration   {g.GetVibration()}");
+                return 0;
+            case "led":
+                if (set)
+                {
+                    byte? br = Opt(a, "--brightness") is uint x ? (byte)x : null;
+                    ZoneCore.Hid.LightEffect? ef = OptS(a, "--effect") is string e
+                        ? Enum.TryParse<ZoneCore.Hid.LightEffect>(e, true, out var ev) ? ev : throw new UsageException($"unknown effect '{e}'") : null;
+                    ZoneCore.Hid.LightSpeed? sp = OptS(a, "--speed") is string sv
+                        ? Enum.TryParse<ZoneCore.Hid.LightSpeed>(sv, true, out var spv) ? spv : throw new UsageException($"unknown speed '{sv}'") : null;
+                    if (br is null && ef is null && sp is null) throw new UsageException("hid led set --brightness/--effect/--speed");
+                    settings.SetLed(g, br, ef, sp);
+                }
+                Console.WriteLine($"LED         {ZoneSettings.ReadLed(g)}");
+                return 0;
+            case "colors" or "colours":
+            {
+                if (a.Length < 3) throw new UsageException("hid colors <0|1> [set ...]");
+                int k = (int)ParseU(a[2]);
+                if (a.Length > 3 && a[3].Equals("set", StringComparison.OrdinalIgnoreCase))
+                {
+                    var cols = a.Skip(4).Select(ZoneCore.Hid.Rgb.Parse).ToList();
+                    if (cols.Count == 1) cols = Enumerable.Repeat(cols[0], 10).ToList();
+                    settings.SetLedColors(g, k, cols);
+                }
+                Console.WriteLine($"Colours {k}   {string.Join(" ", g.GetLedColors(k).Select(c => c.ToString()))}");
+                return 0;
+            }
+            case "curve":
+            {
+                int k = a.Length > 2 ? (int)ParseU(a[2]) : 0;
+                Console.WriteLine($"Curve {k}     {string.Join(",", g.GetStickCurve(k).Points)}");
+                return 0;
+            }
+            case "save":
+                g.SaveConfig();
+                Console.WriteLine("Saved to controller flash.");
+                return 0;
+            default:
+                throw new UsageException("hid list|info|deadzone|trigger|vibration|led|colors|curve|save");
         }
     }
 
