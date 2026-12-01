@@ -102,7 +102,8 @@ public partial class App : Application
         {
             var w = new MainWindow(config);
             _ = w.SnapshotAsync(e.Args[si + 1], args.Contains("--perf") ? "perf" : args.Contains("--pad") ? "pad" : args.Contains("--map") ? "map" : null,
-                args.IndexOf("--height") is int hi && hi >= 0 && hi + 1 < args.Count && int.TryParse(args[hi + 1], out int hp) ? hp : null).ContinueWith(_ => Dispatcher.Invoke(Quit));
+                args.IndexOf("--height") is int hi && hi >= 0 && hi + 1 < args.Count && int.TryParse(args[hi + 1], out int hp) ? hp : null,
+                args.Contains("--flip-theme")).ContinueWith(_ => Dispatcher.Invoke(Quit));
             return;
         }
 

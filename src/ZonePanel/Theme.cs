@@ -37,18 +37,40 @@ public static class Theme
 
     public static string Normalize(string? name) => name?.ToLowerInvariant() == Oled ? Oled : Dark;
 
-    /// <summary>Replaces the palette brushes in the application resources.</summary>
+    private static readonly List<WeakReference<FrameworkElement>> Roots = new();
+
+    /// <summary>
+    /// Replaces the palette brushes in the application resources and in every registered root.
+    /// WPF only re-resolves DynamicResource for app-level changes inside its own Windows; the panel, mapper and overlay
+    /// live in HwndSources, so their roots also carry the palette and get it rewritten here.
+    /// </summary>
     public static void Apply(string? name)
     {
         Current = Normalize(name);
-        var res = Application.Current.Resources;
+        Write(Application.Current.Resources);
+        foreach (var w in Roots.ToList())
+        {
+            if (w.TryGetTarget(out var root)) Write(root.Resources);
+            else Roots.Remove(w);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Makes <paramref name="root"/> follow theme changes (needed for trees hosted outside a WPF Window).</summary>
+    public static void Register(FrameworkElement root)
+    {
+        Write(root.Resources);
+        Roots.Add(new WeakReference<FrameworkElement>(root));
+    }
+
+    private static void Write(ResourceDictionary res)
+    {
         foreach (var (key, color) in Palettes[Current])
         {
             var b = new SolidColorBrush(color);
             b.Freeze();
             res[key] = b;
         }
-        Changed?.Invoke();
     }
 
     public static Color ColorOf(string key) => ((SolidColorBrush)Application.Current.Resources[key]).Color;

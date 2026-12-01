@@ -46,6 +46,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Loc.Apply(Root);
         OledBtn.IsChecked = Theme.Current == Theme.Oled;
+        Theme.Register(RootHost);
         Theme.Changed += () => { if (_host != null) _host.CompositionTarget.BackgroundColor = Theme.ColorOf("Bg"); };
 
         TdpSlider.Minimum = cfg.TdpMin;
@@ -1021,8 +1022,15 @@ public partial class MainWindow : Window
         enc.Save(f);
     }
 
-    public async Task SnapshotAsync(string path, string? tab = null, int? heightPx = null)
+    public async Task SnapshotAsync(string path, string? tab = null, int? heightPx = null, bool flipTheme = false)
     {
+        if (flipTheme)
+        {
+            // dev check: host the content like the real panel, then switch theme the way the OLED button does
+            CreateHost();
+            Theme.Apply(Theme.Current == Theme.Oled ? Theme.Dark : Theme.Oled);
+            OledBtn.IsChecked = Theme.Current == Theme.Oled;
+        }
         if (tab == "map") { TabMap.IsChecked = true; await LoadMapping(); }
         if (tab == "perf") TabPerf.IsChecked = true;
         if (tab == "pad") { TabPad.IsChecked = true; await RefreshPad(); }
