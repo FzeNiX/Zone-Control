@@ -13,6 +13,12 @@ public sealed record TdpReading(TdpLimits Limits, double? StapmValue, double? Fa
 /// <summary>
 /// TDP control through libryzenadj. Requires administrator rights (the library uses the WinRing0 driver
 /// for SMU/PCI access). Not thread safe; create, use, dispose.
+/// <para>
+/// IMPORTANT: libryzenadj maps the SMU power table through inpoutx64.sys, which keeps ONE global section handle.
+/// Two processes holding mappings at the same time made it close the wrong handle → bugcheck 0x93
+/// (INVALID_KERNEL_HANDLE, seen on the ZONE 2026-12-01). Therefore every instance holds the machine-wide mutex
+/// <see cref="MutexName"/> for its whole lifetime: keep instances short-lived (open, use, dispose), never cache one.
+/// </para>
 /// </summary>
 public sealed class TdpController : IDisposable
 {
@@ -25,22 +31,61 @@ public sealed class TdpController : IDisposable
         "Phoenix", "HawkPoint", "DragonRange", "KrackanPoint", "StrixPoint", "StrixHalo", "FireRange",
     };
 
+    public const string MutexName = @"Global\ZoneControl.RyzenAdj";
+
     private IntPtr _ry;
     private bool _tableOk;
+    private Mutex? _mutex;
 
-    public TdpController()
+    /// <param name="waitMs">How long to wait for another ZoneControl process to finish with RyzenAdj.</param>
+    public TdpController(int waitMs = 10000)
     {
+        _mutex = AcquireMutex(waitMs);
         try
         {
-            _ry = RyzenAdjNative.init_ryzenadj();
+            try
+            {
+                _ry = RyzenAdjNative.init_ryzenadj();
+            }
+            catch (DllNotFoundException e)
+            {
+                throw new ZoneException("libryzenadj.dll not found next to the executable (run tools/fetch-ryzenadj.ps1).", e);
+            }
+            if (_ry == IntPtr.Zero)
+                throw new ZoneException("init_ryzenadj failed (needs administrator rights and a supported AMD APU).");
+            _tableOk = RyzenAdjNative.init_table(_ry) == 0;
         }
-        catch (DllNotFoundException e)
+        catch
         {
-            throw new ZoneException("libryzenadj.dll not found next to the executable (run tools/fetch-ryzenadj.ps1).", e);
+            ReleaseMutex();
+            throw;
         }
-        if (_ry == IntPtr.Zero)
-            throw new ZoneException("init_ryzenadj failed (needs administrator rights and a supported AMD APU).");
-        _tableOk = RyzenAdjNative.init_table(_ry) == 0;
+    }
+
+    private static Mutex AcquireMutex(int waitMs)
+    {
+        var sec = new System.Security.AccessControl.MutexSecurity();
+        foreach (var sid in new[] { System.Security.Principal.WellKnownSidType.LocalSystemSid, System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid })
+            sec.AddAccessRule(new System.Security.AccessControl.MutexAccessRule(
+                new System.Security.Principal.SecurityIdentifier(sid, null),
+                System.Security.AccessControl.MutexRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+        Mutex m;
+        try { m = System.Threading.MutexAcl.Create(false, MutexName, out _, sec); }
+        catch (UnauthorizedAccessException) { throw new ZoneException("Needs administrator rights (RyzenAdj lock)."); }
+        try
+        {
+            if (!m.WaitOne(waitMs)) { m.Dispose(); throw new ZoneException("RyzenAdj is busy in another ZoneControl process."); }
+        }
+        catch (AbandonedMutexException) { /* previous owner died; we own it now */ }
+        return m;
+    }
+
+    private void ReleaseMutex()
+    {
+        if (_mutex == null) return;
+        try { _mutex.ReleaseMutex(); } catch (ApplicationException) { /* not owned by this thread */ }
+        _mutex.Dispose();
+        _mutex = null;
     }
 
     public string Family
@@ -106,5 +151,6 @@ public sealed class TdpController : IDisposable
             RyzenAdjNative.cleanup_ryzenadj(_ry);
             _ry = IntPtr.Zero;
         }
+        ReleaseMutex();
     }
 }

@@ -2,6 +2,7 @@ using System.Security.Principal;
 using ZoneCore;
 using ZoneCore.Device;
 using ZoneCore.Hid;
+using ZoneCore.Ipc;
 using ZoneCore.Power;
 
 namespace ZonePanel.Services;
@@ -20,8 +21,6 @@ public sealed class Hardware : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ZoneSettings _settings = new();
-    private TdpController? _tdp;
-    private string? _tdpError;
 
     public static bool IsElevated { get; } =
         new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
@@ -43,25 +42,41 @@ public sealed class Hardware : IDisposable
         Try(() => Volume.Get(AudioFlow.Render)), Try(() => Volume.Get(AudioFlow.Capture)),
         Try(() => (PowerModeKind?)PowerMode.Get()), Try(() => Epp.Read().Epp)));
 
+    /// <summary>True when ZoneService is running: TDP goes through it and needs no admin rights here.</summary>
+    public static bool ServiceAvailable => ServiceClient.IsRunning();
+
+    /// <summary>TDP can be changed: via ZoneService, or directly when this process is elevated.</summary>
+    public static bool TdpAvailable => ServiceAvailable || IsElevated;
+
     /// <summary>Current SMU limits, or null with <paramref name="error"/> explaining why.</summary>
     public Task<(TdpReading? reading, string? error)> ReadTdpAsync() => Run<(TdpReading?, string?)>(() =>
     {
+        if (ServiceAvailable)
+        {
+            try { return (ServiceClient.CallChecked(new ServiceRequest("status")).Tdp, null); }
+            catch (ZoneException e) { if (!IsElevated) return (null, e.Message); }
+        }
         if (!IsElevated) return (null, "Cần quyền admin để đọc/đặt TDP");
         try
         {
-            _tdp ??= new TdpController();
-            return (_tdp.Read(), null);
+            using var t = new TdpController(waitMs: 2000); // short-lived: see TdpController remarks
+            return (t.Read(), null);
         }
         catch (Exception e) when (e is ZoneException or DllNotFoundException or EntryPointNotFoundException)
         {
-            _tdp?.Dispose(); _tdp = null;
-            _tdpError = e.Message;
-            return (null, _tdpError);
+            return (null, e.Message);
         }
     });
 
     public Task SetTdpAsync(double watts) => Run(() =>
     {
+        if (ServiceAvailable)
+        {
+            // The service keeps it applied (resume, drift), so the panel no longer needs to.
+            ServiceClient.CallChecked(new ServiceRequest("tdp.set", watts));
+            LastAppliedTdp = null;
+            return;
+        }
         _settings.SetTdp(TdpLimits.All(watts));
         LastAppliedTdp = watts;
     });
@@ -73,10 +88,17 @@ public sealed class Hardware : IDisposable
     public Task SetMuteAsync(AudioFlow flow, bool mute) => Run(() => Volume.Set(null, mute, flow));
 
     /// <summary>Restores TDP/EPP/power mode captured before the first change (shared logic with zonectl).</summary>
-    public Task<IReadOnlyList<string>> RestorePerformanceAsync() => Run(() =>
+    public Task<IReadOnlyList<string>> RestorePerformanceAsync() => Run<IReadOnlyList<string>>(() =>
     {
         LastAppliedTdp = null;
-        return _settings.Restore(new[] { ZoneSettings.KeyTdp, ZoneSettings.KeyEpp, ZoneSettings.KeyPowerMode });
+        var lines = new List<string>();
+        if (ServiceAvailable)
+        {
+            var r = ServiceClient.CallChecked(new ServiceRequest("tdp.clear"));
+            if (!string.IsNullOrEmpty(r.Error)) lines.Add("service " + r.Error);
+        }
+        lines.AddRange(_settings.Restore(new[] { ZoneSettings.KeyTdp, ZoneSettings.KeyEpp, ZoneSettings.KeyPowerMode }));
+        return lines;
     });
 
     // ───────── controller firmware (HID) ─────────
@@ -149,8 +171,6 @@ public sealed class Hardware : IDisposable
 
     public void Dispose()
     {
-        _tdp?.Dispose();
-        _tdp = null;
         _pad?.Dispose();
         _pad = null;
     }

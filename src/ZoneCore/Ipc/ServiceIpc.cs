@@ -1,0 +1,59 @@
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json;
+using ZoneCore.Power;
+
+namespace ZoneCore.Ipc;
+
+/// <summary>One request per pipe connection, one JSON line each way.</summary>
+public sealed record ServiceRequest(string Cmd, double? Watts = null);
+
+public sealed record ServiceResponse(bool Ok, string? Error = null, TdpReading? Tdp = null, double? DesiredTdp = null,
+    bool Enforce = false, string? Version = null);
+
+/// <summary>
+/// Client for ZoneService (\\.\pipe\ZoneControl). Commands:
+///   status                → current SMU reading + desired TDP
+///   tdp.set  {Watts}      → apply now and keep it applied (after resume / if something else changes it)
+///   tdp.clear             → stop managing TDP and put back the value from before the service first changed it
+/// </summary>
+public static class ServiceClient
+{
+    public const string PipeName = "ZoneControl";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static ServiceResponse Call(ServiceRequest req, int timeoutMs = 3000)
+    {
+        using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.None);
+        try { pipe.Connect(timeoutMs); }
+        catch (TimeoutException) { throw new ZoneException("ZoneService is not running."); }
+        var line = JsonSerializer.Serialize(req, Json) + "\n";
+        var bytes = Encoding.UTF8.GetBytes(line);
+        pipe.Write(bytes, 0, bytes.Length);
+        pipe.Flush();
+        using var reader = new StreamReader(pipe, Encoding.UTF8);
+        var resp = reader.ReadLine() ?? throw new ZoneException("ZoneService closed the connection.");
+        return JsonSerializer.Deserialize<ServiceResponse>(resp, Json) ?? throw new ZoneException("Bad response from ZoneService.");
+    }
+
+    /// <summary>True if the service pipe exists. Enumerates pipes instead of opening one (opening would count as a client).</summary>
+    public static bool IsRunning()
+    {
+        try
+        {
+            return Directory.EnumerateFiles(@"\\.\pipe\")
+                .Any(p => p.EndsWith(@"\" + PipeName, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (IOException) { return false; }
+    }
+
+    public static ServiceResponse CallChecked(ServiceRequest req)
+    {
+        var r = Call(req);
+        if (!r.Ok) throw new ZoneException("ZoneService: " + r.Error);
+        return r;
+    }
+
+    public static string Serialize<T>(T v) => JsonSerializer.Serialize(v, Json);
+    public static T? Deserialize<T>(string s) => JsonSerializer.Deserialize<T>(s, Json);
+}

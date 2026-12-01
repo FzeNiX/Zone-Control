@@ -1,6 +1,7 @@
 using System.Globalization;
 using ZoneCore;
 using ZoneCore.Device;
+using ZoneCore.Ipc;
 using ZoneCore.Power;
 
 namespace ZoneCtl;
@@ -13,7 +14,10 @@ internal static class Program
           status                              all readings
           tdp get                             STAPM/fast/slow limits + live values (admin)
           tdp set <W>                         set stapm=fast=slow (8-28 W; 28-30 needs --force)
-          tdp set --stapm W --fast W --slow W
+          tdp set --stapm W --fast W --slow W  (separate limits: direct only)
+                                              with ZoneService running, 'tdp set <W>' goes through it
+                                              (kept applied after sleep); --direct bypasses it
+          svc status | svc clear              ZoneService state / stop managing TDP and restore
           epp get | epp set <0-100> [--ac N] [--dc N]
           powermode get | powermode set efficiency|balanced|performance
           brightness [get] | brightness set <0-100>
@@ -72,7 +76,7 @@ internal static class Program
                 return 0;
 
             case "tdp" when sub == "get":
-                using (var t = new TdpController()) PrintTdp(t.Read());
+                PrintTdp(ReadTdp());
                 return 0;
             case "tdp" when sub == "set":
             {
@@ -80,6 +84,14 @@ internal static class Program
                 bool force = a.Contains("--force");
                 foreach (var w in new[] { limits.Stapm, limits.Fast, limits.Slow })
                     if (w > 28 && !force) throw new UsageException($"{w} W > 28 W; add --force (hard max {TdpController.MaxWatts} W).");
+                if (UseService(a))
+                {
+                    if (limits.Stapm != limits.Fast || limits.Fast != limits.Slow)
+                        throw new UsageException("ZoneService manages one value for stapm/fast/slow; use --direct for separate limits.");
+                    var r = ServiceClient.CallChecked(new ServiceRequest("tdp.set", limits.Stapm));
+                    Console.WriteLine($"TDP set via ZoneService (kept applied). Now: {r.Tdp?.Limits}  (undo: zonectl svc clear)");
+                    return 0;
+                }
                 settings.SetTdp(limits);
                 using var t = new TdpController();
                 Console.WriteLine($"TDP set. Now: {t.ReadLimits()}  (restore: zonectl restore tdp)");
@@ -157,6 +169,22 @@ internal static class Program
 
             case "hid":
                 return RunHid(a, settings);
+
+            case "svc" when sub is "get" or "status":
+            {
+                if (!ServiceClient.IsRunning()) { Console.WriteLine("ZoneService: not running"); return 1; }
+                var r = ServiceClient.CallChecked(new ServiceRequest("status"));
+                Console.WriteLine($"ZoneService {r.Version}: desired TDP {(r.DesiredTdp is double d ? $"{d:0.#} W" : "none (not managing)")}, enforce={r.Enforce}");
+                if (r.Tdp != null) PrintTdp(r.Tdp);
+                return 0;
+            }
+            case "svc" when sub == "clear":
+            {
+                var r = ServiceClient.CallChecked(new ServiceRequest("tdp.clear"));
+                Console.WriteLine($"ZoneService no longer manages TDP. {r.Error}");
+                if (r.Tdp != null) PrintTdp(r.Tdp);
+                return 0;
+            }
 
             case "help" or "-h" or "--help" or "/?":
                 Console.WriteLine(Usage);
@@ -252,9 +280,23 @@ internal static class Program
         }
     }
 
+    /// <summary>ZoneService is used for TDP when it is running, unless --direct is given.</summary>
+    private static bool UseService(string[] a) => !a.Contains("--direct") && ServiceClient.IsRunning();
+
+    private static TdpReading ReadTdp()
+    {
+        if (ServiceClient.IsRunning())
+        {
+            try { if (ServiceClient.CallChecked(new ServiceRequest("status")).Tdp is { } r) return r; }
+            catch (ZoneException) { /* fall back to direct access */ }
+        }
+        using var t = new TdpController();
+        return t.Read();
+    }
+
     private static void Status()
     {
-        Section("TDP", () => { using var t = new TdpController(); PrintTdp(t.Read()); });
+        Section("TDP", () => PrintTdp(ReadTdp()));
         Section("EPP", () => { var e = Epp.Read(); Console.WriteLine($"EPP        {e.Epp}  (EPP1 {e.Epp1}, scheme {e.Scheme})"); });
         Section("Power mode", PrintPowerMode);
         Section("Battery", () =>

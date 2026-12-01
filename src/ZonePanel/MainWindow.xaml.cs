@@ -93,9 +93,16 @@ public partial class MainWindow : Window
         catch (Exception e) { Status(L("Không cài được hook phím ZOTAC: ") + e.Message); }
 
         _ = _radios.InitAsync();
-        AdminPanel.Visibility = Hardware.IsElevated ? Visibility.Collapsed : Visibility.Visible;
-        TdpSlider.IsEnabled = Hardware.IsElevated;
-        foreach (UIElement b in TdpPresetGrid.Children) b.IsEnabled = Hardware.IsElevated;
+        UpdateTdpAvailability();
+    }
+
+    /// <summary>TDP controls are usable via ZoneService or when elevated; re-checked on refresh (the service may start later).</summary>
+    private void UpdateTdpAvailability()
+    {
+        bool ok = Hardware.TdpAvailable;
+        AdminPanel.Visibility = ok ? Visibility.Collapsed : Visibility.Visible;
+        TdpSlider.IsEnabled = ok;
+        foreach (UIElement b in TdpPresetGrid.Children) b.IsEnabled = ok;
     }
 
     private void UpdateScale()
@@ -324,6 +331,7 @@ public partial class MainWindow : Window
     {
         var snap = await _hw.ReadAsync();
         (TdpReading? tdp, string? tdpErr) = full || _tdpUnknown ? await _hw.ReadTdpAsync() : (null, null);
+        if (full) UpdateTdpAvailability();
 
         _suppress = true;
         try
@@ -376,7 +384,7 @@ public partial class MainWindow : Window
             else if (tdpErr != null)
             {
                 _tdpUnknown = true;
-                TdpLiveText.Text = Hardware.IsElevated ? L(tdpErr) : "";
+                TdpLiveText.Text = Hardware.TdpAvailable ? L(tdpErr) : "";
                 TdpValueText.Text = "-- W";
             }
         }
@@ -659,7 +667,7 @@ public partial class MainWindow : Window
         if (tab == "perf") TabPerf.IsChecked = true;
         if (tab == "pad") { TabPad.IsChecked = true; await RefreshPad(); }
         UpdateClock();
-        AdminPanel.Visibility = Hardware.IsElevated ? Visibility.Collapsed : Visibility.Visible;
+        AdminPanel.Visibility = Hardware.TdpAvailable ? Visibility.Collapsed : Visibility.Visible;
         await _radios.InitAsync();
         UpdateRadios();
         await Refresh(full: true);
