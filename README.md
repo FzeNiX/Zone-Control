@@ -11,8 +11,9 @@ Hiện có: thư viện lõi `ZoneCore`, CLI `zonectl` (GĐ0) và side panel `zo
 ```
 ZoneControl.sln
 src/ZoneCore/            thư viện lõi (net8.0-windows)
+  Power/Tdp              TdpController: đọc/ghi STAPM/fast/slow (giới hạn cứng 8–30 W), 2 backend:
+                         pawnio (module ký RyzenSMU, mặc định) và ryzenadj (dự phòng)
   Power/RyzenAdjNative   P/Invoke libryzenadj (viết theo header ryzenadj.h)
-  Power/Tdp              TdpController: đọc/ghi STAPM/fast/slow (giới hạn cứng 8–30 W)
   Power/Epp              EPP (PERFEPP/PERFEPP1) của power scheme đang dùng, qua powrprof
   Power/PowerMode        Windows power mode = overlay scheme (Efficiency/Balanced/Performance)
   Device/Battery         GetSystemPowerStatus + WMI root\WMI BatteryStatus/FullChargedCapacity
@@ -77,6 +78,19 @@ Lưu ý:
   profile trong QuickSetting. Khởi động lại máy cũng trả về mặc định BIOS.
 - EPP đọc/ghi là giá trị trong power scheme; power mode overlay của Windows có thể còn điều chỉnh EPP thực tế.
 - Power mode overlay chỉ áp dụng khi plan là Balanced.
+
+## TDP qua PawnIO (thay libryzenadj + inpoutx64)
+
+`TdpController` mặc định dùng module ký **RyzenSMU.bin** của PawnIO: hộp thư MP1 (msg 0x3B10528, response 0x3B10578,
+args 0x3B10998; 0x14/0x15/0x16 = STAPM/fast/slow, mW) được ghi/đọc qua `ioctl_write/read_smu_register` của module
+(chỉ cho phép vùng 0x3B10xxx), bảng PM qua `ioctl_resolve/update/read_pm_table` (map trong driver PawnIO, không dùng
+inpoutx64). Mỗi giao dịch giữ mutex `Global\Access_PCI` (chuẩn chung với LibreHardwareMonitor) và mutex
+`Global\ZoneControl.RyzenAdj`. Chỉ bật cho Phoenix/Phoenix2/Hawk Point; CPU khác hoặc lỗi → tự lùi về libryzenadj.
+Chọn tay: biến môi trường `ZONE_TDP_BACKEND=pawnio|ryzenadj|auto`.
+
+Đã thử trên máy: đọc khớp libryzenadj (15/18/16 W, bảng 0x4C0009); đặt 12 W qua PawnIO → libryzenadj đọc 12/12/12;
+13/20/15 riêng lẻ; khôi phục; ZoneService đặt/giữ/thôi giữ TDP qua PawnIO. Từ đây WinRing0 + inpoutx64 không còn được
+nạp (trừ khi phải lùi về libryzenadj). `zonectl tdp get --direct` in tên backend.
 
 ## ZoneService (GĐ3)
 
@@ -247,6 +261,7 @@ sc.exe config ZotacHandheldService start= auto; Start-Service ZotacHandheldServi
 |---|---|---|
 | ViGEmBus 1.22.0, HidHide 1.5.230 | https://github.com/nefarius (cài riêng trên máy, không phân phối kèm) | BSD-3 / MIT |
 | Nefarius.ViGEm.Client 1.21.256 | NuGet | MIT |
+| PawnIO module RyzenSMU.bin 0.2.12 | cùng gói PawnIO.Modules | LGPL-2.1 |
 | PawnIO module LpcIO.bin 0.2.12 | https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12 (sha256 `09698897…af9d`) | LGPL-2.1 |
 | PawnIO driver/PawnIOLib.dll | https://pawnio.eu (cài sẵn trên máy, không phân phối kèm) | GPL-2.0 (driver) |
 | libryzenadj.dll v0.19.0 | https://github.com/FlyGoat/RyzenAdj/releases/tag/v0.19.0 (`libryzenadj-win64.zip`, sha256 `d5c3c35f…dae6`) | LGPL-3.0 (liên kết động) |
@@ -276,5 +291,5 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
   `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
 - **GĐ4 (đang làm):** quạt qua EC + PawnIO xong (Auto/Fixed/Curve, có chốt an toàn); `ZotacHandheldDatabaseService` đã
   dừng (Manual) từ 2026-12-01. Còn: kiểm tra những gì service ZOTAC từng lo (chế độ tay cầm, touchpad/chuột, núm xoay)
-  và làm thay; map nút (firmware + CLI + tab Nút); gyro aim (xong, cần chỉnh trên màn hình); hồ sơ theo game (xong); đổi profile tay cầm; đường cong cần analog; thay libryzenadj/inpoutx64 bằng
-  module PawnIO RyzenSMU; calibration/cập nhật firmware (rủi ro cao, để cuối).
+  và làm thay; map nút (firmware + CLI + tab Nút); gyro aim (xong, cần chỉnh trên màn hình); hồ sơ theo game (xong); đổi profile tay cầm; đường cong cần analog; (đã thay libryzenadj/inpoutx64 bằng
+  PawnIO RyzenSMU); calibration/cập nhật firmware (rủi ro cao, để cuối).

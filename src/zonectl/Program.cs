@@ -83,7 +83,7 @@ internal static class Program
                 return 0;
 
             case "tdp" when sub == "get":
-                PrintTdp(ReadTdp());
+                PrintTdp(ReadTdp(direct: a.Contains("--direct")));
                 return 0;
             case "tdp" when sub == "set":
             {
@@ -375,9 +375,9 @@ internal static class Program
     /// <summary>ZoneService is used for TDP when it is running, unless --direct is given.</summary>
     private static bool UseService(string[] a) => !a.Contains("--direct") && ServiceClient.IsRunning();
 
-    private static TdpReading ReadTdp()
+    private static TdpReading ReadTdp(bool direct = false)
     {
-        if (ServiceClient.IsRunning())
+        if (!direct && ServiceClient.IsRunning())
         {
             try { if (ServiceClient.CallChecked(new ServiceRequest("status")).Tdp is { } r) return r; }
             catch (ZoneException) { /* fall back to direct access */ }
@@ -418,7 +418,7 @@ internal static class Program
 
     private static void PrintTdp(TdpReading r)
     {
-        Console.WriteLine($"TDP        {r.Limits}   [{r.Family}, table 0x{r.TableVersion:X}]");
+        Console.WriteLine($"TDP        {r.Limits}   [{r.Family}, table 0x{r.TableVersion:X}, {r.Backend}]");
         Console.WriteLine($"  live     stapm={F(r.StapmValue)}W fast={F(r.FastValue)}W slow={F(r.SlowValue)}W");
         Console.WriteLine($"  temp     tctl={F(r.TctlTemp)}C (limit {F(r.TctlLimit, "0")}C)");
     }

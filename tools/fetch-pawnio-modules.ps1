@@ -3,7 +3,7 @@
 param(
     [string]$Version = "0.2.12",
     [string]$Sha256 = "09698897ce19b92f1043a2e322cfcf0b1fe823e0b576971b178a65244fb0af9d",
-    [string[]]$Modules = @("LpcIO.bin")
+    [string[]]$Modules = @("LpcIO.bin", "RyzenSMU.bin")
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
