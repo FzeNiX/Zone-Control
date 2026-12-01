@@ -287,6 +287,18 @@ Hoàn tác:
 sc.exe config ZotacHandheldService start= auto; Start-Service ZotacHandheldService
 ```
 
+### Gỡ hẳn phần mềm ZOTAC (đã làm trên máy 2026-12-02)
+
+Đã gỡ toàn bộ: app Store `Zotac.ONE` 2.1.44, MSI "ZOTAC ONE Launcher Service" 2.1.44
+(`{9B2260A5-B8BC-4AAF-8D36-D171F7E916C2}`, gỡ luôn `ZotacHandheldService`/`ZotacHandheldDatabaseService` và cả thư mục
+`C:\Program Files\ZOTAC`, gồm QuickSetting + QsScaleHook), giá trị Run `ZotacHandheldHotkeyTray` (HKLM WOW6432Node).
+Không có driver ZOTAC nào trong driver store. Sau khi gỡ: ZoneControlService, panel, HID tay cầm, TDP (PawnIO), quạt
+vẫn chạy bình thường.
+
+Bản sao lưu: `C:\Tools\_backup\ZOTAC-2026-12-02\` (thư mục Program Files ZOTAC 366 MB, `.reg` của khoá Run và hai
+service, log gỡ MSI). Hoàn tác: cài lại ZOTAC ONE từ trang hỗ trợ ZOTAC; nếu chỉ cần QsScaleHook/QuickSetting thì chép
+lại thư mục `QuickSetting` từ bản sao lưu.
+
 ## Thành phần bên thứ ba
 
 | Thành phần | Nguồn | License |

@@ -102,6 +102,11 @@ Stop-Process -Name ZotacHandheldQuickSetting -ErrorAction SilentlyContinue
 
 Undo with `start= auto` + `Start-Service`. Nothing of ZOTAC's is deleted.
 
+ZoneControl does not need any of ZOTAC's software, so you can also remove it completely: uninstall *ZOTAC ONE*
+(the Store app) and *ZOTAC ONE Launcher Service* from Settings → Apps, and delete the `ZotacHandheldHotkeyTray`
+value under `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run`. ZOTAC's installer from their
+support site puts it all back.
+
 ### Uninstall
 
 ```powershell
