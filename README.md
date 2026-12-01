@@ -3,8 +3,8 @@
 Bộ phần mềm thay thế ZOTAC ONE Launcher (QuickSetting, DatabaseService, HandheldService, app Zotac.ONE)
 cho máy **ZOTAC ZONE** (Ryzen 7 8840U / Radeon 780M, Windows 11).
 
-Hiện ở **Giai đoạn 0**: thư viện lõi `ZoneCore` + CLI `zonectl`, chạy song song được với phần mềm ZOTAC
-(không đụng HID, không đụng EC/quạt).
+Hiện có: thư viện lõi `ZoneCore`, CLI `zonectl` (GĐ0) và side panel `zonepanel` (GĐ1). Tất cả chạy song song
+được với phần mềm ZOTAC (không đụng HID, không đụng EC/quạt).
 
 ## Cấu trúc
 
@@ -21,6 +21,11 @@ src/ZoneCore/            thư viện lõi (net8.0-windows)
   State/RestoreStore     lưu giá trị GỐC trước lần ghi đầu tiên (JSON)
   ZoneSettings           đường ghi duy nhất: lưu giá trị gốc → ghi; Restore() trả lại
 src/zonectl/             CLI
+src/ZonePanel/           side panel WPF (GĐ1)
+  Native/ZotacKeyHook    low-level keyboard hook cho nút ZOTAC (LCtrl+LWin+F18)
+  Native/XInput          đọc tay cầm (xinput1_4) khi panel đang mở
+  Services/Hardware      mọi lệnh phần cứng chạy tuần tự trên thread nền
+  Services/Radios        Wi-Fi/Bluetooth qua Windows.Devices.Radios
 tools/fetch-ryzenadj.ps1 tải libryzenadj chính thức vào native/ryzenadj (không commit)
 reference/               mã dịch ngược app ZOTAC — CHỈ để tra giao thức/hằng số, bị gitignore
 ```
@@ -66,6 +71,33 @@ Lưu ý:
 - EPP đọc/ghi là giá trị trong power scheme; power mode overlay của Windows có thể còn điều chỉnh EPP thực tế.
 - Power mode overlay chỉ áp dụng khi plan là Balanced.
 
+## zonepanel (GĐ1)
+
+```powershell
+dotnet publish src\ZonePanel -c Release -o artifacts\zonepanel
+```
+Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
+
+- Bám mép phải màn hình chính, cao bằng vùng làm việc (trừ taskbar), luôn nằm trên, không hiện ở taskbar/Alt-Tab
+  (WS_EX_TOOLWINDOW), ẩn khi bấm ra ngoài, Esc/B hoặc bấm lại nút ZOTAC.
+- **Không phóng theo DPI:** rộng `widthPx` pixel vật lý; nội dung được nhân `uiScale / DPI` (1.0 = 1 DIP : 1 pixel).
+- Nội dung: đồng hồ, pin, Wi-Fi, Bluetooth, tắt loa, tắt mic, độ sáng, âm lượng, chế độ nguồn Windows,
+  TDP (slider + preset), EPP, "Khôi phục gốc" (TDP/EPP/chế độ nguồn về giá trị trước lần đổi đầu tiên), "Thoát panel".
+- Điều khiển: cảm ứng/chuột; bàn phím mũi tên/Enter/Space/Esc; tay cầm D-pad hoặc cần trái = di chuyển
+  (trái/phải trên slider = chỉnh), A = chọn, B = đóng. Tay cầm chỉ được đọc khi panel đang mở.
+- Nút ZOTAC: hook WH_KEYBOARD_LL bắt LCtrl+LWin+F18. Với `captureZotacKey: true`, F18 bị nuốt nên QuickSetting gốc
+  không mở cùng lúc, và một phím giả (VK 0xFF) được gửi để nhả Win không mở Start menu.
+- Dòng lệnh: `zonepanel` (mở/hiện), `--hidden` (chạy ẩn), `--toggle`, `--exit`, `--snapshot file.png` (render ra ảnh, để debug).
+- Cấu hình `zonepanel.json` cạnh exe (tạo tự động lần đầu): `widthPx`, `uiScale`, `side`, `tdpMin`, `tdpMax`, `tdpPresets`,
+  `captureZotacKey`, `hideOnDeactivate`, `gamepad`, `reapplyTdpOnResume`, `use24hClock`. Sửa xong thì thoát panel rồi mở lại.
+
+**Quyền admin cho RyzenAdj:** panel chạy quyền thường (asInvoker). Mọi thứ trừ TDP chạy được không cần admin; mục TDP bị khoá
+và có nút "Mở lại với quyền admin" (hiện hộp UAC, bản thường tự thoát và nhường cho bản admin). Để khỏi bấm UAC mỗi lần:
+tạo scheduled task "At logon" + "Run with highest privileges" chạy `zonepanel.exe --hidden` (chưa tạo — cần người dùng đồng ý).
+Lâu dài (GĐ3) TDP sẽ do service riêng (SYSTEM) làm qua named pipe, panel không cần admin.
+Lưu ý: hook của tiến trình quyền thường có thể không nhận phím khi cửa sổ đang focus là app chạy admin (UIPI);
+chạy panel bằng admin thì không bị.
+
 ## Thành phần bên thứ ba
 
 | Thành phần | Nguồn | License |
@@ -87,8 +119,8 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
 ## Lộ trình
 
 - **GĐ0 (xong):** ZoneCore + zonectl — TDP, EPP, power mode, pin, độ sáng, âm lượng, có khôi phục.
-- **GĐ1:** side panel overlay mới (WPF/WinUI, không theo kích thước cố định 675 DIP của app gốc), bật bằng nút ZOTAC
-  (tổ hợp F18 + LCtrl + LWin). Dùng ZoneCore trực tiếp; vẫn chạy cạnh service ZOTAC.
+- **GĐ1 (xong, chờ kiểm tra trên màn hình):** side panel `zonepanel` (WPF), bật bằng nút ZOTAC, dùng ZoneCore trực tiếp;
+  vẫn chạy cạnh service ZOTAC. QuickSetting gốc chưa bị tắt.
 - **GĐ2:** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
   RGB Spectra, deadzone, độ nhạy, rung, profile. Khi thử phải dừng `ZotacHandheldDatabaseService` để tránh tranh HID.
 - **GĐ3:** service riêng (chạy SYSTEM, IPC named pipe với overlay) thay `ZotacHandheldDatabaseService` +

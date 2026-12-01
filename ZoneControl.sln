@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZoneCore", "src\ZoneCore\Zo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "zonectl", "src\zonectl\zonectl.csproj", "{66E17B5B-D958-46A1-B3A9-21F3543A8F7D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZonePanel", "src\ZonePanel\ZonePanel.csproj", "{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -43,6 +45,18 @@ Global
 		{66E17B5B-D958-46A1-B3A9-21F3543A8F7D}.Release|x64.Build.0 = Release|Any CPU
 		{66E17B5B-D958-46A1-B3A9-21F3543A8F7D}.Release|x86.ActiveCfg = Release|Any CPU
 		{66E17B5B-D958-46A1-B3A9-21F3543A8F7D}.Release|x86.Build.0 = Release|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Debug|x64.Build.0 = Debug|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Debug|x86.Build.0 = Debug|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Release|x64.ActiveCfg = Release|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Release|x64.Build.0 = Release|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Release|x86.ActiveCfg = Release|Any CPU
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -50,5 +64,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{42D96102-E1EA-4705-AF7E-D264DFF4984C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{66E17B5B-D958-46A1-B3A9-21F3543A8F7D} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{F7D6BC6E-23D7-4B7E-AE0F-E7285BDCBF06} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

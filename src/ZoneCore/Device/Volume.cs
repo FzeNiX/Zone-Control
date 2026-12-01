@@ -4,12 +4,14 @@ namespace ZoneCore.Device;
 
 public sealed record VolumeInfo(int Percent, bool Muted, string DeviceId);
 
-/// <summary>Master volume of the default render endpoint (Core Audio IAudioEndpointVolume).</summary>
+public enum AudioFlow { Render = 0, Capture = 1 }
+
+/// <summary>Master volume of the default render (speaker) or capture (microphone) endpoint, via Core Audio IAudioEndpointVolume.</summary>
 public static class Volume
 {
-    public static VolumeInfo Get()
+    public static VolumeInfo Get(AudioFlow flow = AudioFlow.Render)
     {
-        var (ep, id) = Open();
+        var (ep, id) = Open(flow);
         try
         {
             Marshal.ThrowExceptionForHR(ep.GetMasterVolumeLevelScalar(out float level));
@@ -19,10 +21,10 @@ public static class Volume
         finally { Marshal.ReleaseComObject(ep); }
     }
 
-    public static void Set(int? percent, bool? mute = null)
+    public static void Set(int? percent, bool? mute = null, AudioFlow flow = AudioFlow.Render)
     {
         if (percent is < 0 or > 100) throw new ZoneException("Volume must be 0–100.");
-        var (ep, _) = Open();
+        var (ep, _) = Open(flow);
         try
         {
             var ctx = Guid.Empty;
@@ -32,15 +34,15 @@ public static class Volume
         finally { Marshal.ReleaseComObject(ep); }
     }
 
-    private static (IAudioEndpointVolume, string) Open()
+    private static (IAudioEndpointVolume, string) Open(AudioFlow flow)
     {
         IMMDeviceEnumerator? en = null;
         IMMDevice? dev = null;
         try
         {
             en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-            int hr = en.GetDefaultAudioEndpoint(0 /*eRender*/, 1 /*eMultimedia*/, out dev);
-            if (hr != 0 || dev is null) throw new ZoneException($"No default audio output device (0x{hr:X8}).");
+            int hr = en.GetDefaultAudioEndpoint((int)flow, 1 /*eMultimedia*/, out dev);
+            if (hr != 0 || dev is null) throw new ZoneException($"No default audio {(flow == AudioFlow.Capture ? "input" : "output")} device (0x{hr:X8}).");
             Marshal.ThrowExceptionForHR(dev.GetId(out string id));
             var iid = typeof(IAudioEndpointVolume).GUID;
             Marshal.ThrowExceptionForHR(dev.Activate(ref iid, 0x17 /*CLSCTX_ALL*/, IntPtr.Zero, out object o));

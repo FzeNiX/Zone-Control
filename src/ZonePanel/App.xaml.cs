@@ -1,0 +1,105 @@
+using System.Diagnostics;
+using System.Windows;
+
+namespace ZonePanel;
+
+/// <summary>
+/// Single instance. Command line:
+///   zonepanel             start (or show the running instance)
+///   zonepanel --hidden    start without showing (for autostart)
+///   zonepanel --toggle    toggle the running instance
+///   zonepanel --exit      close the running instance
+/// </summary>
+public partial class App : Application
+{
+    private const string Prefix = @"Local\ZoneControl.ZonePanel";
+    public static bool Quitting { get; private set; }
+
+    /// <summary>The only way to really exit (closing the window just hides it).</summary>
+    public static void Quit()
+    {
+        Quitting = true;
+        Current.Shutdown();
+    }
+
+    private Mutex? _mutex;
+    private bool _ownsMutex;
+    private EventWaitHandle? _showEvt, _toggleEvt, _exitEvt;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var args = e.Args.Select(a => a.ToLowerInvariant()).ToList();
+
+        int si = args.IndexOf("--snapshot");
+        if (si >= 0 && si + 1 < e.Args.Length)
+        {
+            var w = new MainWindow(PanelConfig.Load());
+            _ = w.SnapshotAsync(e.Args[si + 1]).ContinueWith(_ => Dispatcher.Invoke(Quit));
+            return;
+        }
+
+        // Hand-over from a non-elevated instance that restarted us as admin.
+        int wi = args.IndexOf("--wait-pid");
+        if (wi >= 0 && wi + 1 < args.Count && int.TryParse(args[wi + 1], out int pid))
+        {
+            try { Process.GetProcessById(pid).WaitForExit(5000); } catch (ArgumentException) { }
+        }
+
+        _mutex = new Mutex(true, Prefix + ".Instance", out bool first);
+        if (!first)
+        {
+            string which = args.Contains("--exit") ? ".Exit" : args.Contains("--toggle") ? ".Toggle" : ".Show";
+            try
+            {
+                using var evt = EventWaitHandle.OpenExisting(Prefix + which);
+                evt.Set();
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
+            {
+                // The running instance is elevated; a normal process cannot signal it.
+                MessageBox.Show("ZonePanel đang chạy với quyền admin. Hãy dùng nút ZOTAC hoặc chạy lệnh này với quyền admin.",
+                    "ZonePanel", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            Shutdown();
+            return;
+        }
+        _ownsMutex = true;
+        if (args.Contains("--exit")) { Shutdown(); return; } // nothing running
+
+        _showEvt = new EventWaitHandle(false, EventResetMode.AutoReset, Prefix + ".Show");
+        _toggleEvt = new EventWaitHandle(false, EventResetMode.AutoReset, Prefix + ".Toggle");
+        _exitEvt = new EventWaitHandle(false, EventResetMode.AutoReset, Prefix + ".Exit");
+
+        var config = PanelConfig.Load();
+        var win = new MainWindow(config);
+        MainWindow = win;
+        win.InitHidden();
+
+        Listen(_showEvt, () => win.ShowPanel());
+        Listen(_toggleEvt, () => win.TogglePanel());
+        Listen(_exitEvt, Quit);
+
+        if (!args.Contains("--hidden")) win.ShowPanel();
+    }
+
+    private void Listen(EventWaitHandle h, Action a)
+    {
+        var t = new Thread(() =>
+        {
+            while (true)
+            {
+                h.WaitOne();
+                Dispatcher.BeginInvoke(a);
+            }
+        }) { IsBackground = true };
+        t.Start();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        (MainWindow as MainWindow)?.Cleanup();
+        if (_ownsMutex) _mutex?.ReleaseMutex();
+        base.OnExit(e);
+    }
+}

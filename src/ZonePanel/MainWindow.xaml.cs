@@ -1,0 +1,547 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using ZoneCore.Device;
+using ZoneCore.Power;
+using ZonePanel.Native;
+using ZonePanel.Services;
+
+namespace ZonePanel;
+
+public partial class MainWindow : Window
+{
+    private readonly PanelConfig _cfg;
+    private readonly Hardware _hw = new();
+    private readonly Radios _radios = new();
+    private ZotacKeyHook? _hook;
+    private IntPtr _hwnd;
+
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _pad = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    private int _tickCount;
+
+    /// <summary>Set while code (not the user) changes controls, so change handlers do not write back to hardware.</summary>
+    private bool _suppress;
+    /// <summary>False until the first hardware read has filled the controls; XAML init fires ValueChanged (e.g. TDP slider coerced to Minimum) and must never be applied.</summary>
+    private bool _ready;
+    private readonly Dictionary<object, DateTime> _userTouched = new();
+    private readonly Dictionary<object, Debouncer> _debounce = new();
+    private DateTime _ignoreDeactivateUntil;
+
+    public MainWindow(PanelConfig cfg)
+    {
+        _cfg = cfg;
+        InitializeComponent();
+
+        TdpSlider.Minimum = cfg.TdpMin;
+        TdpSlider.Maximum = cfg.TdpMax;
+        foreach (var p in cfg.TdpPresets)
+        {
+            var b = new Button { Style = (Style)FindResource("Chip"), Content = $"{p:0.#}", Tag = p };
+            b.Click += (_, _) =>
+            {
+                if (!_ready) return;
+                _suppress = true; TdpSlider.Value = (double)b.Tag; _suppress = false;
+                ApplyTdpNow();
+            };
+            TdpPresetGrid.Children.Add(b);
+        }
+        TdpPresetGrid.Columns = Math.Max(1, cfg.TdpPresets.Length);
+
+        _tick.Tick += async (_, _) => await OnTick();
+        _pad.Tick += (_, _) => PollGamepad();
+        _radios.Changed += () => Dispatcher.BeginInvoke(UpdateRadios);
+
+        PreviewKeyDown += OnPreviewKeyDown;
+        Deactivated += (_, _) =>
+        {
+            if (_cfg.HideOnDeactivate && DateTime.UtcNow > _ignoreDeactivateUntil) HidePanel();
+        };
+        SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+    }
+
+    // ───────────────────────── window placement ─────────────────────────
+
+    /// <summary>Creates the HWND without showing it, installs the hook and starts radio discovery.</summary>
+    public void InitHidden()
+    {
+        var helper = new WindowInteropHelper(this);
+        _hwnd = helper.EnsureHandle();
+        Win32.MakeToolWindow(_hwnd);
+        UpdateScale();
+
+        try
+        {
+            _hook = new ZotacKeyHook(_cfg.CaptureZotacKey);
+            _hook.Pressed += () => Dispatcher.BeginInvoke(TogglePanel);
+        }
+        catch (Exception e) { Status("Không cài được hook phím ZOTAC: " + e.Message); }
+
+        _ = _radios.InitAsync();
+        AdminPanel.Visibility = Hardware.IsElevated ? Visibility.Collapsed : Visibility.Visible;
+        TdpSlider.IsEnabled = Hardware.IsElevated;
+        foreach (UIElement b in TdpPresetGrid.Children) b.IsEnabled = Hardware.IsElevated;
+    }
+
+    private void UpdateScale()
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double s = _cfg.UiScale / dpi.DpiScaleX;
+        RootScale.ScaleX = s;
+        RootScale.ScaleY = s;
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        UpdateScale();
+        if (IsVisible) Position();
+    }
+
+    private void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        UpdateScale();
+        if (IsVisible) Position();
+    });
+
+    /// <summary>Docks the window to the screen edge, sized in physical pixels.</summary>
+    private void Position()
+    {
+        var work = Win32.PrimaryWorkArea();
+        int w = _cfg.WidthPx, h = work.Bottom - work.Top;
+        int x = _cfg.Side.Equals("left", StringComparison.OrdinalIgnoreCase) ? work.Left : work.Right - w;
+        Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, x, work.Top, w, h, Win32.SWP_NOACTIVATE);
+    }
+
+    // ───────────────────────── show / hide ─────────────────────────
+
+    public void TogglePanel()
+    {
+        if (IsVisible) HidePanel(); else ShowPanel();
+    }
+
+    public void ShowPanel()
+    {
+        _ignoreDeactivateUntil = DateTime.UtcNow.AddMilliseconds(400);
+        Position();
+        if (!IsVisible) Show();
+        Position();
+        Win32.ForceForeground(_hwnd);
+        Activate();
+        UpdateClock();
+        _ = Refresh(full: true);
+        _tick.Start();
+        if (_cfg.Gamepad) { _padPrev = XInput.GetFirst()?.Gamepad.Buttons ?? 0; _pad.Start(); }
+        if (Keyboard.FocusedElement is not DependencyObject d || !Root.IsAncestorOf(d) || d is not UIElement { IsEnabled: true })
+            FocusFirst();
+    }
+
+    public void HidePanel()
+    {
+        _tick.Stop();
+        _pad.Stop();
+        Hide();
+    }
+
+    private void FocusFirst()
+    {
+        WifiBtn.Focus();
+        Keyboard.Focus(WifiBtn);
+        Scroller.ScrollToTop();
+    }
+
+    // ───────────────────────── refresh ─────────────────────────
+
+    private async Task OnTick()
+    {
+        _tickCount++;
+        UpdateClock();
+        if (_tickCount % 2 == 0) await Refresh(full: _tickCount % 4 == 0);
+    }
+
+    private void UpdateClock()
+    {
+        var now = DateTime.Now;
+        ClockText.Text = now.ToString(_cfg.Use24hClock ? "HH:mm" : "h:mm tt", CultureInfo.InvariantCulture);
+        DateText.Text = now.ToString("dddd, dd/MM", new CultureInfo("vi-VN"));
+    }
+
+    private bool RecentlyTouched(object control, double seconds = 2.5) =>
+        _userTouched.TryGetValue(control, out var t) && (DateTime.UtcNow - t).TotalSeconds < seconds
+        || control is Slider s && s.IsMouseCaptureWithin;
+
+    private async Task Refresh(bool full)
+    {
+        var snap = await _hw.ReadAsync();
+        (TdpReading? tdp, string? tdpErr) = full || _tdpUnknown ? await _hw.ReadTdpAsync() : (null, null);
+
+        _suppress = true;
+        try
+        {
+            if (snap.Battery is { Present: true } b)
+            {
+                BatteryText.Text = $"{b.Percent}%";
+                ChargeIcon.Visibility = b.AcOnline == true ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else BatteryText.Text = "AC";
+
+            if (snap.Brightness is int br && !RecentlyTouched(BrightnessSlider)) { BrightnessSlider.Value = br; BrightnessText.Text = br.ToString(); }
+            BrightnessSlider.IsEnabled = snap.Brightness != null;
+
+            if (snap.Speaker is { } spk)
+            {
+                if (!RecentlyTouched(VolumeSlider)) { VolumeSlider.Value = spk.Percent; VolumeText.Text = spk.Percent.ToString(); }
+                if (!RecentlyTouched(SpkMuteBtn)) SpkMuteBtn.IsChecked = spk.Muted;
+                VolumeIcon.Text = spk.Muted ? "" : "";
+            }
+            if (snap.Mic is { } mic) { if (!RecentlyTouched(MicMuteBtn)) MicMuteBtn.IsChecked = mic.Muted; }
+            MicMuteBtn.IsEnabled = snap.Mic != null;
+
+            if (snap.PowerMode is { } pm && !RecentlyTouched(PmEff))
+            {
+                PmEff.IsChecked = pm == PowerModeKind.Efficiency;
+                PmBal.IsChecked = pm == PowerModeKind.Balanced;
+                PmPerf.IsChecked = pm == PowerModeKind.Performance;
+            }
+
+            if (snap.Epp is { } epp && !RecentlyTouched(EppSlider))
+            {
+                uint v = snap.Battery?.AcOnline == false ? epp.Dc : epp.Ac;
+                EppSlider.Value = v;
+                EppValueText.Text = v.ToString();
+            }
+
+            if (tdp != null)
+            {
+                _tdpUnknown = false;
+                if (!RecentlyTouched(TdpSlider, 4))
+                {
+                    TdpSlider.Value = Math.Clamp(tdp.Limits.Stapm, TdpSlider.Minimum, TdpSlider.Maximum);
+                    TdpValueText.Text = $"{tdp.Limits.Stapm:0.#} W";
+                }
+                var l = tdp.Limits;
+                string lim = l.Stapm == l.Fast && l.Fast == l.Slow ? $"{l.Stapm:0.#} W" : $"{l.Stapm:0.#}/{l.Fast:0.#}/{l.Slow:0.#} W";
+                TdpLiveText.Text = $"SMU: giới hạn {lim} · đang dùng {tdp.StapmValue:0.0} W · {tdp.TctlTemp:0} °C";
+            }
+            else if (tdpErr != null)
+            {
+                _tdpUnknown = true;
+                TdpLiveText.Text = Hardware.IsElevated ? tdpErr : "";
+                TdpValueText.Text = "-- W";
+            }
+        }
+        finally { _suppress = false; _ready = true; }
+    }
+
+    private bool _tdpUnknown = true;
+
+    private void UpdateRadios()
+    {
+        _suppress = true;
+        try
+        {
+            WifiBtn.IsEnabled = _radios.HasWifi;
+            BtBtn.IsEnabled = _radios.HasBluetooth;
+            if (!RecentlyTouched(WifiBtn)) WifiBtn.IsChecked = _radios.WifiOn;
+            if (!RecentlyTouched(BtBtn)) BtBtn.IsChecked = _radios.BluetoothOn;
+        }
+        finally { _suppress = false; }
+    }
+
+    // ───────────────────────── user changes ─────────────────────────
+
+    private void Touch(object c) => _userTouched[c] = DateTime.UtcNow;
+
+    private sealed class Debouncer
+    {
+        public readonly DispatcherTimer Timer = new();
+        public Func<Task>? Pending;
+    }
+
+    /// <summary>Runs the LAST action given for <paramref name="key"/> once input has been quiet for <paramref name="ms"/>.</summary>
+    private void Debounce(object key, int ms, Func<Task> action)
+    {
+        if (!_debounce.TryGetValue(key, out var d))
+        {
+            d = new Debouncer();
+            d.Timer.Tick += async (_, _) =>
+            {
+                d.Timer.Stop();
+                if (d.Pending is { } a) { d.Pending = null; await Guard(a); }
+            };
+            _debounce[key] = d;
+        }
+        d.Pending = action;
+        d.Timer.Stop();
+        d.Timer.Interval = TimeSpan.FromMilliseconds(ms);
+        d.Timer.Start();
+    }
+
+    private async Task Guard(Func<Task> action)
+    {
+        try { await action(); }
+        catch (Exception ex) { Status(ex.Message); }
+    }
+
+    private void Status(string msg) => StatusText.Text = $"{DateTime.Now:HH:mm:ss}  {msg}";
+
+    private void Brightness_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        BrightnessText.Text = ((int)e.NewValue).ToString();
+        if (_suppress || !_ready) return;
+        Touch(BrightnessSlider);
+        int v = (int)e.NewValue;
+        Debounce(BrightnessSlider, 120, () => _hw.SetBrightnessAsync(v));
+    }
+
+    private void Volume_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        VolumeText.Text = ((int)e.NewValue).ToString();
+        if (_suppress || !_ready) return;
+        Touch(VolumeSlider);
+        int v = (int)e.NewValue;
+        Debounce(VolumeSlider, 60, () => _hw.SetVolumeAsync(v));
+    }
+
+    private void SpkMute_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppress || !_ready) return;
+        Touch(SpkMuteBtn);
+        bool m = SpkMuteBtn.IsChecked == true;
+        VolumeIcon.Text = m ? "" : "";
+        _ = Guard(() => _hw.SetMuteAsync(AudioFlow.Render, m));
+    }
+
+    private void MicMute_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppress || !_ready) return;
+        Touch(MicMuteBtn);
+        bool m = MicMuteBtn.IsChecked == true;
+        _ = Guard(() => _hw.SetMuteAsync(AudioFlow.Capture, m));
+    }
+
+    private void Wifi_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppress || !_ready) return;
+        Touch(WifiBtn);
+        bool on = WifiBtn.IsChecked == true;
+        _ = Guard(async () => { if (!await _radios.SetWifiAsync(on)) Status("Windows từ chối đổi Wi-Fi."); });
+    }
+
+    private void Bt_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppress || !_ready) return;
+        Touch(BtBtn);
+        bool on = BtBtn.IsChecked == true;
+        _ = Guard(async () => { if (!await _radios.SetBluetoothAsync(on)) Status("Windows từ chối đổi Bluetooth."); });
+    }
+
+    private void PowerMode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_suppress || !_ready) return;
+        Touch(PmEff);
+        var mode = sender == PmEff ? PowerModeKind.Efficiency : sender == PmPerf ? PowerModeKind.Performance : PowerModeKind.Balanced;
+        _ = Guard(() => _hw.SetPowerModeAsync(mode));
+    }
+
+    private void Epp_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        EppValueText.Text = ((int)e.NewValue).ToString();
+        if (_suppress || !_ready) return;
+        Touch(EppSlider);
+        uint v = (uint)e.NewValue;
+        Debounce(EppSlider, 400, () => _hw.SetEppAsync(v));
+    }
+
+    private void Tdp_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        TdpValueText.Text = $"{e.NewValue:0.#} W";
+        if (_suppress || !_ready) return;
+        Touch(TdpSlider);
+        Debounce(TdpSlider, 500, ApplyTdp);
+    }
+
+    private void ApplyTdpNow()
+    {
+        Touch(TdpSlider);
+        if (_debounce.TryGetValue(TdpSlider, out var d)) { d.Timer.Stop(); d.Pending = null; }
+        _ = Guard(ApplyTdp);
+    }
+
+    private async Task ApplyTdp()
+    {
+        double w = TdpSlider.Value;
+        await _hw.SetTdpAsync(w);
+        Status($"Đã đặt TDP {w:0.#} W");
+        await Refresh(full: true);
+    }
+
+    private async void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        await Guard(async () =>
+        {
+            var lines = await _hw.RestorePerformanceAsync();
+            Status(lines.Count == 0 ? "Không có gì để khôi phục." : string.Join(" | ", lines.Where(l => !l.EndsWith("nothing stored"))));
+            _userTouched.Clear();
+            await Refresh(full: true);
+        });
+    }
+
+    private void Exit_Click(object sender, RoutedEventArgs e) => App.Quit();
+
+    private void Elevate_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _ignoreDeactivateUntil = DateTime.UtcNow.AddSeconds(30);
+            var exe = Environment.ProcessPath!;
+            Process.Start(new ProcessStartInfo(exe, $"--wait-pid {Environment.ProcessId}") { UseShellExecute = true, Verb = "runas" });
+            App.Quit();
+        }
+        catch (Win32Exception) { Status("Đã huỷ yêu cầu quyền admin."); }
+    }
+
+    private async void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != PowerModes.Resume || !_cfg.ReapplyTdpOnResume || _hw.LastAppliedTdp is not double w) return;
+        await Task.Delay(3000);
+        await Dispatcher.InvokeAsync(() => Guard(async () => { await _hw.SetTdpAsync(w); Status($"Áp lại TDP {w:0.#} W sau khi thức dậy"); }));
+    }
+
+    // ───────────────────────── keyboard / gamepad navigation ─────────────────────────
+
+    private enum Nav { Up, Down, Left, Right, Accept, Back }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        Nav? n = e.Key switch
+        {
+            Key.Up => Nav.Up, Key.Down => Nav.Down, Key.Left => Nav.Left, Key.Right => Nav.Right,
+            Key.Enter or Key.Space => Nav.Accept, Key.Escape => Nav.Back,
+            _ => null,
+        };
+        if (n is { } nav) { Navigate(nav); e.Handled = true; }
+    }
+
+    private void Navigate(Nav nav)
+    {
+        if (nav == Nav.Back) { HidePanel(); return; }
+        if (Keyboard.FocusedElement is not FrameworkElement el || !Root.IsAncestorOf(el))
+        {
+            FocusFirst();
+            return;
+        }
+        switch (nav)
+        {
+            case Nav.Left or Nav.Right when el is Slider s:
+                s.Value = Math.Clamp(s.Value + (nav == Nav.Right ? s.SmallChange : -s.SmallChange), s.Minimum, s.Maximum);
+                break;
+            case Nav.Up or Nav.Down or Nav.Left or Nav.Right:
+                var dir = nav switch
+                {
+                    Nav.Up => FocusNavigationDirection.Up, Nav.Down => FocusNavigationDirection.Down,
+                    Nav.Left => FocusNavigationDirection.Left, _ => FocusNavigationDirection.Right,
+                };
+                el.MoveFocus(new TraversalRequest(dir));
+                if (Keyboard.FocusedElement is FrameworkElement now) now.BringIntoView();
+                break;
+            case Nav.Accept:
+                Activate(el);
+                break;
+        }
+    }
+
+    private static void Activate(FrameworkElement el)
+    {
+        switch (el)
+        {
+            case RadioButton r: r.IsChecked = true; break;
+            case ToggleButton t: t.IsChecked = t.IsChecked != true; break;
+            case Button b when new ButtonAutomationPeer(b).GetPattern(PatternInterface.Invoke) is IInvokeProvider p: p.Invoke(); break;
+        }
+    }
+
+    private ushort _padPrev;
+    private Nav? _heldDir;
+    private DateTime _heldNext;
+
+    private void PollGamepad()
+    {
+        if (XInput.GetFirst() is not { } st) return;
+        var g = st.Gamepad;
+        ushort pressed = (ushort)(g.Buttons & ~_padPrev);
+        _padPrev = g.Buttons;
+
+        if ((pressed & XInput.A) != 0) Navigate(Nav.Accept);
+        if ((pressed & XInput.B) != 0) { Navigate(Nav.Back); return; }
+
+        const short T = 20000; // ~60% stick deflection
+        Nav? dir =
+            (g.Buttons & XInput.DPAD_UP) != 0 || g.ThumbLY > T ? Nav.Up :
+            (g.Buttons & XInput.DPAD_DOWN) != 0 || g.ThumbLY < -T ? Nav.Down :
+            (g.Buttons & XInput.DPAD_LEFT) != 0 || g.ThumbLX < -T ? Nav.Left :
+            (g.Buttons & XInput.DPAD_RIGHT) != 0 || g.ThumbLX > T ? Nav.Right : null;
+
+        var now = DateTime.UtcNow;
+        if (dir != _heldDir)
+        {
+            _heldDir = dir;
+            if (dir is { } d) { Navigate(d); _heldNext = now.AddMilliseconds(380); }
+        }
+        else if (dir is { } d && now >= _heldNext)
+        {
+            Navigate(d);
+            _heldNext = now.AddMilliseconds(90);
+        }
+    }
+
+    /// <summary>Debug aid: renders the panel (with live data) to a PNG without showing a window.</summary>
+    public async Task SnapshotAsync(string path)
+    {
+        UpdateClock();
+        AdminPanel.Visibility = Hardware.IsElevated ? Visibility.Collapsed : Visibility.Visible;
+        await _radios.InitAsync();
+        UpdateRadios();
+        await Refresh(full: true);
+        RootScale.ScaleX = RootScale.ScaleY = _cfg.UiScale;
+        var work = Win32.PrimaryWorkArea();
+        var size = new Size(_cfg.WidthPx, Math.Max(600, work.Bottom - work.Top));
+        RootHost.Background = (Brush)FindResource("Bg");
+        RootHost.Measure(size);
+        RootHost.Arrange(new Rect(size));
+        RootHost.UpdateLayout();
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(RootHost);
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var f = System.IO.File.Create(path);
+        enc.Save(f);
+    }
+
+    public void Cleanup()
+    {
+        SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        _hook?.Dispose();
+        _hw.Dispose();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        // Alt+F4 etc. only hides; use "Thoát panel" or --exit to quit.
+        if (App.Quitting) return;
+        e.Cancel = true;
+        HidePanel();
+    }
+}

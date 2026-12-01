@@ -1,0 +1,125 @@
+<Window x:Class="ZonePanel.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ZonePanel" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        Background="{StaticResource Bg}" Width="400" Height="800"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Grid x:Name="RootHost" ClipToBounds="True">
+    <!-- RootScale cancels Windows DPI scaling: content is laid out in physical pixels × uiScale. -->
+    <DockPanel x:Name="Root" KeyboardNavigation.DirectionalNavigation="Contained">
+      <DockPanel.LayoutTransform>
+        <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1"/>
+      </DockPanel.LayoutTransform>
+
+      <!-- Header: clock + battery -->
+      <Grid DockPanel.Dock="Top" Margin="20,16,20,8">
+        <StackPanel>
+          <TextBlock x:Name="ClockText" Text="00:00" FontSize="36" FontWeight="SemiBold"/>
+          <TextBlock x:Name="DateText" Text="" Foreground="{StaticResource Sub}" FontSize="14"/>
+        </StackPanel>
+        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+          <TextBlock x:Name="ChargeIcon" Style="{StaticResource Icon}" Text="&#xE945;" Margin="0,0,6,0" Visibility="Collapsed"/>
+          <TextBlock x:Name="BatteryText" Text="--%" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- Status line -->
+      <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="20,4,20,12" Foreground="{StaticResource Sub}"
+                 FontSize="12" TextWrapping="Wrap" Text=""/>
+
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" PanningMode="None" Focusable="False">
+        <StackPanel Margin="16,4,16,8">
+
+          <UniformGrid Columns="4" Margin="-4,0,-4,8">
+            <ToggleButton x:Name="WifiBtn" Style="{StaticResource Tile}" Checked="Wifi_Changed" Unchecked="Wifi_Changed">
+              <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE701;" HorizontalAlignment="Center"/>
+                <TextBlock Text="Wi-Fi" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="BtBtn" Style="{StaticResource Tile}" Checked="Bt_Changed" Unchecked="Bt_Changed">
+              <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE702;" HorizontalAlignment="Center"/>
+                <TextBlock Text="Bluetooth" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="SpkMuteBtn" Style="{StaticResource Tile}" Checked="SpkMute_Changed" Unchecked="SpkMute_Changed">
+              <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE74F;" HorizontalAlignment="Center"/>
+                <TextBlock Text="Tắt loa" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="MicMuteBtn" Style="{StaticResource Tile}" Checked="MicMute_Changed" Unchecked="MicMute_Changed">
+              <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xEC54;" HorizontalAlignment="Center"/>
+                <TextBlock Text="Tắt mic" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+            </ToggleButton>
+          </UniformGrid>
+
+          <Border Style="{StaticResource CardBorder}">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE706;"/>
+              <Slider x:Name="BrightnessSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="1"
+                      ValueChanged="Brightness_ValueChanged"/>
+              <TextBlock x:Name="BrightnessText" Grid.Column="2" Text="--" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+
+          <Border Style="{StaticResource CardBorder}">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+              <TextBlock x:Name="VolumeIcon" Style="{StaticResource Icon}" Text="&#xE767;"/>
+              <Slider x:Name="VolumeSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="1"
+                      ValueChanged="Volume_ValueChanged"/>
+              <TextBlock x:Name="VolumeText" Grid.Column="2" Text="--" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+
+          <TextBlock Style="{StaticResource SectionTitle}" Text="HIỆU NĂNG"/>
+
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <TextBlock Text="Chế độ nguồn Windows" Foreground="{StaticResource Sub}" FontSize="13" Margin="0,0,0,6"/>
+              <UniformGrid Columns="3" Margin="-3,0">
+                <RadioButton x:Name="PmEff" Style="{StaticResource Seg}" GroupName="pm" Content="Tiết kiệm" Checked="PowerMode_Checked"/>
+                <RadioButton x:Name="PmBal" Style="{StaticResource Seg}" GroupName="pm" Content="Cân bằng" Checked="PowerMode_Checked"/>
+                <RadioButton x:Name="PmPerf" Style="{StaticResource Seg}" GroupName="pm" Content="Hiệu năng" Checked="PowerMode_Checked"/>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <Grid>
+                <TextBlock Text="TDP" FontWeight="SemiBold" FontSize="16"/>
+                <TextBlock x:Name="TdpValueText" Text="-- W" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Right"/>
+              </Grid>
+              <TextBlock x:Name="TdpLiveText" Text="" Foreground="{StaticResource Sub}" FontSize="12" Margin="0,2,0,0"/>
+              <Slider x:Name="TdpSlider" Minimum="8" Maximum="28" SmallChange="1" LargeChange="2" TickFrequency="1"
+                      ValueChanged="Tdp_ValueChanged" Margin="0,4,0,0"/>
+              <UniformGrid x:Name="TdpPresetGrid" Rows="1" Margin="-3,0"/>
+              <StackPanel x:Name="AdminPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="AdminText" Text="Cần quyền admin để đổi TDP." Foreground="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
+                <Button x:Name="ElevateBtn" Style="{StaticResource Chip}" Content="Mở lại với quyền admin" Click="Elevate_Click" Margin="-3,6,-3,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+              <Grid>
+                <TextBlock Text="EPP (ưu tiên năng lượng CPU)" FontWeight="SemiBold" FontSize="16"/>
+                <TextBlock x:Name="EppValueText" Text="--" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Right"/>
+              </Grid>
+              <Slider x:Name="EppSlider" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5"
+                      ValueChanged="Epp_ValueChanged" Margin="0,4,0,0"/>
+              <Grid>
+                <TextBlock Text="hiệu năng" Foreground="{StaticResource Sub}" FontSize="12"/>
+                <TextBlock Text="tiết kiệm" Foreground="{StaticResource Sub}" FontSize="12" HorizontalAlignment="Right"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <UniformGrid Columns="2" Margin="-3,8,-3,0">
+            <Button x:Name="RestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc" Click="Restore_Click"/>
+            <Button x:Name="ExitBtn" Style="{StaticResource Chip}" Content="Thoát panel" Click="Exit_Click"/>
+          </UniformGrid>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</Window>
