@@ -80,15 +80,18 @@ Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
 
 - Bám mép phải màn hình chính, cao bằng vùng làm việc (trừ taskbar), luôn nằm trên, không hiện ở taskbar/Alt-Tab
   (WS_EX_TOOLWINDOW), ẩn khi bấm ra ngoài, Esc/B hoặc bấm lại nút ZOTAC.
-- **Không phóng theo DPI:** rộng `widthPx` pixel vật lý; nội dung được nhân `uiScale / DPI` (1.0 = 1 DIP : 1 pixel).
+- **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.8). Rộng thật = `width` × `uiScale`
+  (mặc định 460 × 1.8 = 828 px). Windows để 150% hay 100% đều không ảnh hưởng.
+- Hai tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng) và **Hiệu năng** (chế độ nguồn, TDP, EPP, khôi phục);
+  LB/RB hoặc PageUp/PageDown để chuyển. Ở 1.8× mỗi tab vừa một màn hình 1080p, không phải cuộn.
 - Nội dung: đồng hồ, pin, Wi-Fi, Bluetooth, tắt loa, tắt mic, độ sáng, âm lượng, chế độ nguồn Windows,
   TDP (slider + preset), EPP, "Khôi phục gốc" (TDP/EPP/chế độ nguồn về giá trị trước lần đổi đầu tiên), "Thoát panel".
 - Điều khiển: cảm ứng/chuột; bàn phím mũi tên/Enter/Space/Esc; tay cầm D-pad hoặc cần trái = di chuyển
-  (trái/phải trên slider = chỉnh), A = chọn, B = đóng. Tay cầm chỉ được đọc khi panel đang mở.
+  (trái/phải trên slider = chỉnh), A = chọn, B = đóng, LB/RB = đổi tab. Tay cầm chỉ được đọc khi panel đang mở.
 - Nút ZOTAC: hook WH_KEYBOARD_LL bắt LCtrl+LWin+F18. Với `captureZotacKey: true`, F18 bị nuốt nên QuickSetting gốc
   không mở cùng lúc, và một phím giả (VK 0xFF) được gửi để nhả Win không mở Start menu.
-- Dòng lệnh: `zonepanel` (mở/hiện), `--hidden` (chạy ẩn), `--toggle`, `--exit`, `--snapshot file.png` (render ra ảnh, để debug).
-- Cấu hình `zonepanel.json` cạnh exe (tạo tự động lần đầu): `widthPx`, `uiScale`, `side`, `tdpMin`, `tdpMax`, `tdpPresets`,
+- Dòng lệnh: `zonepanel` (mở/hiện), `--hidden` (chạy ẩn), `--toggle`, `--exit`, `--snapshot file.png [--perf] [--height N]` (render ra ảnh, để debug).
+- Cấu hình `zonepanel.json` cạnh exe (tạo tự động lần đầu): `width`, `uiScale`, `side`, `tdpMin`, `tdpMax`, `tdpPresets`,
   `captureZotacKey`, `hideOnDeactivate`, `gamepad`, `reapplyTdpOnResume`, `use24hClock`. Sửa xong thì thoát panel rồi mở lại.
 
 **Quyền admin cho RyzenAdj:** panel chạy quyền thường (asInvoker). Mọi thứ trừ TDP chạy được không cần admin; mục TDP bị khoá

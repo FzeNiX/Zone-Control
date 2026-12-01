@@ -23,12 +23,19 @@
         </StackPanel>
       </Grid>
 
+      <!-- Tabs: LB / RB on the gamepad -->
+      <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="13,0,13,6">
+        <RadioButton x:Name="TabBasic" Style="{StaticResource Seg}" GroupName="tab" Content="Cơ bản" IsChecked="True" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabPerf" Style="{StaticResource Seg}" GroupName="tab" Content="Hiệu năng" Checked="Tab_Checked"/>
+      </UniformGrid>
+
       <!-- Status line -->
       <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="20,4,20,12" Foreground="{StaticResource Sub}"
-                 FontSize="12" TextWrapping="Wrap" Text=""/>
+                 FontSize="12" TextWrapping="Wrap" Text="" Visibility="Collapsed"/>
 
       <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" PanningMode="None" Focusable="False">
         <StackPanel Margin="16,4,16,8">
+         <StackPanel x:Name="BasicPage">
 
           <UniformGrid Columns="4" Margin="-4,0,-4,8">
             <ToggleButton x:Name="WifiBtn" Style="{StaticResource Tile}" Checked="Wifi_Changed" Unchecked="Wifi_Changed">
@@ -69,11 +76,13 @@
             </Grid>
           </Border>
 
-          <TextBlock Style="{StaticResource SectionTitle}" Text="HIỆU NĂNG"/>
+          <Button x:Name="ExitBtn" Style="{StaticResource Chip}" Content="Thoát panel" Click="Exit_Click" Margin="-3,8,-3,0"/>
+         </StackPanel>
+
+         <StackPanel x:Name="PerfPage" Visibility="Collapsed">
 
           <Border Style="{StaticResource CardBorder}">
             <StackPanel>
-              <TextBlock Text="Chế độ nguồn Windows" Foreground="{StaticResource Sub}" FontSize="13" Margin="0,0,0,6"/>
               <UniformGrid Columns="3" Margin="-3,0">
                 <RadioButton x:Name="PmEff" Style="{StaticResource Seg}" GroupName="pm" Content="Tiết kiệm" Checked="PowerMode_Checked"/>
                 <RadioButton x:Name="PmBal" Style="{StaticResource Seg}" GroupName="pm" Content="Cân bằng" Checked="PowerMode_Checked"/>
@@ -92,32 +101,24 @@
               <Slider x:Name="TdpSlider" Minimum="8" Maximum="28" SmallChange="1" LargeChange="2" TickFrequency="1"
                       ValueChanged="Tdp_ValueChanged" Margin="0,4,0,0"/>
               <UniformGrid x:Name="TdpPresetGrid" Rows="1" Margin="-3,0"/>
-              <StackPanel x:Name="AdminPanel" Visibility="Collapsed" Margin="0,8,0,0">
-                <TextBlock x:Name="AdminText" Text="Cần quyền admin để đổi TDP." Foreground="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap"/>
-                <Button x:Name="ElevateBtn" Style="{StaticResource Chip}" Content="Mở lại với quyền admin" Click="Elevate_Click" Margin="-3,6,-3,0"/>
-              </StackPanel>
+              <Button x:Name="AdminPanel" Visibility="Collapsed" Style="{StaticResource Chip}" Margin="-3,6,-3,0"
+                      Content="Cần quyền admin để đổi TDP — mở lại với quyền admin" Click="Elevate_Click"/>
             </StackPanel>
           </Border>
 
           <Border Style="{StaticResource CardBorder}">
             <StackPanel>
               <Grid>
-                <TextBlock Text="EPP (ưu tiên năng lượng CPU)" FontWeight="SemiBold" FontSize="16"/>
+                <TextBlock FontWeight="SemiBold" FontSize="16">EPP <Run Text="  0 hiệu năng · 100 tiết kiệm" FontWeight="Normal" FontSize="12" Foreground="{StaticResource Sub}"/></TextBlock>
                 <TextBlock x:Name="EppValueText" Text="--" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Right"/>
               </Grid>
               <Slider x:Name="EppSlider" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5"
                       ValueChanged="Epp_ValueChanged" Margin="0,4,0,0"/>
-              <Grid>
-                <TextBlock Text="hiệu năng" Foreground="{StaticResource Sub}" FontSize="12"/>
-                <TextBlock Text="tiết kiệm" Foreground="{StaticResource Sub}" FontSize="12" HorizontalAlignment="Right"/>
-              </Grid>
             </StackPanel>
           </Border>
 
-          <UniformGrid Columns="2" Margin="-3,8,-3,0">
-            <Button x:Name="RestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc" Click="Restore_Click"/>
-            <Button x:Name="ExitBtn" Style="{StaticResource Chip}" Content="Thoát panel" Click="Exit_Click"/>
-          </UniformGrid>
+          <Button x:Name="RestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc (TDP · EPP · chế độ nguồn)" Click="Restore_Click" Margin="-3,0,-3,0"/>
+         </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </DockPanel>

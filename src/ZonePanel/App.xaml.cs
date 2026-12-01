@@ -35,7 +35,8 @@ public partial class App : Application
         if (si >= 0 && si + 1 < e.Args.Length)
         {
             var w = new MainWindow(PanelConfig.Load());
-            _ = w.SnapshotAsync(e.Args[si + 1]).ContinueWith(_ => Dispatcher.Invoke(Quit));
+            _ = w.SnapshotAsync(e.Args[si + 1], args.Contains("--perf"),
+                args.IndexOf("--height") is int hi && hi >= 0 && hi + 1 < args.Count && int.TryParse(args[hi + 1], out int hp) ? hp : null).ContinueWith(_ => Dispatcher.Invoke(Quit));
             return;
         }
 

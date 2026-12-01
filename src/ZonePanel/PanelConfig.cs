@@ -6,10 +6,16 @@ namespace ZonePanel;
 /// <summary>zonepanel.json next to the exe. Missing/invalid file → defaults.</summary>
 public sealed class PanelConfig
 {
-    /// <summary>Panel width in PHYSICAL pixels (independent of Windows display scaling).</summary>
-    public int WidthPx { get; set; } = 460;
-    /// <summary>Content scale relative to 96 DPI (1.0 = 1 DIP per physical pixel). Windows scaling is ignored.</summary>
-    public double UiScale { get; set; } = 1.0;
+    /// <summary>Panel width in layout units (before <see cref="UiScale"/>).</summary>
+    public int Width { get; set; } = 460;
+    /// <summary>
+    /// The panel's own scale: 1 layout unit = UiScale physical pixels. Windows display scaling (150%) is ignored,
+    /// so this alone decides how big the panel is. Physical width = Width × UiScale.
+    /// </summary>
+    public double UiScale { get; set; } = 1.8;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int PhysicalWidth => (int)Math.Round(Width * UiScale);
     public string Side { get; set; } = "right";
     public double TdpMin { get; set; } = 8;
     public double TdpMax { get; set; } = 28;
@@ -40,8 +46,8 @@ public sealed class PanelConfig
         }
         catch (Exception) { c = new(); }
 
-        c.WidthPx = Math.Clamp(c.WidthPx, 280, 1200);
-        c.UiScale = Math.Clamp(c.UiScale, 0.6, 2.5);
+        c.Width = Math.Clamp(c.Width, 300, 900);
+        c.UiScale = Math.Clamp(c.UiScale, 0.6, 3.0);
         c.TdpMin = Math.Max(c.TdpMin, ZoneCore.Power.TdpController.MinWatts);
         c.TdpMax = Math.Min(c.TdpMax, ZoneCore.Power.TdpController.MaxWatts);
         if (c.TdpMax < c.TdpMin) c.TdpMax = c.TdpMin;

@@ -119,7 +119,8 @@ public partial class MainWindow : Window
     private void Position()
     {
         var work = Win32.PrimaryWorkArea();
-        int w = _cfg.WidthPx, h = work.Bottom - work.Top;
+        int h = work.Bottom - work.Top;
+        int w = Math.Min(_cfg.PhysicalWidth, work.Right - work.Left);
         int x = _cfg.Side.Equals("left", StringComparison.OrdinalIgnoreCase) ? work.Left : work.Right - w;
         Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, x, work.Top, w, h, Win32.SWP_NOACTIVATE);
     }
@@ -156,9 +157,25 @@ public partial class MainWindow : Window
 
     private void FocusFirst()
     {
-        WifiBtn.Focus();
-        Keyboard.Focus(WifiBtn);
+        Control first = TabPerf.IsChecked == true ? PmEff : WifiBtn;
+        Keyboard.Focus(first);
         Scroller.ScrollToTop();
+    }
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (BasicPage == null || PerfPage == null) return; // during InitializeComponent
+        bool perf = sender == TabPerf;
+        BasicPage.Visibility = perf ? Visibility.Collapsed : Visibility.Visible;
+        PerfPage.Visibility = perf ? Visibility.Visible : Visibility.Collapsed;
+        Scroller.ScrollToTop();
+    }
+
+    /// <summary>LB/RB (or PageUp/PageDown): switch tab and focus its first item.</summary>
+    private void SwitchTab(bool next)
+    {
+        (next ? TabPerf : TabBasic).IsChecked = true;
+        Dispatcher.BeginInvoke(FocusFirst, DispatcherPriority.Input);
     }
 
     // ───────────────────────── refresh ─────────────────────────
@@ -294,7 +311,11 @@ public partial class MainWindow : Window
         catch (Exception ex) { Status(ex.Message); }
     }
 
-    private void Status(string msg) => StatusText.Text = $"{DateTime.Now:HH:mm:ss}  {msg}";
+    private void Status(string msg)
+    {
+        StatusText.Text = $"{DateTime.Now:HH:mm:ss}  {msg}";
+        StatusText.Visibility = Visibility.Visible;
+    }
 
     private void Brightness_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
@@ -421,7 +442,7 @@ public partial class MainWindow : Window
 
     // ───────────────────────── keyboard / gamepad navigation ─────────────────────────
 
-    private enum Nav { Up, Down, Left, Right, Accept, Back }
+    private enum Nav { Up, Down, Left, Right, Accept, Back, PrevTab, NextTab }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -429,6 +450,7 @@ public partial class MainWindow : Window
         {
             Key.Up => Nav.Up, Key.Down => Nav.Down, Key.Left => Nav.Left, Key.Right => Nav.Right,
             Key.Enter or Key.Space => Nav.Accept, Key.Escape => Nav.Back,
+            Key.PageUp => Nav.PrevTab, Key.PageDown => Nav.NextTab,
             _ => null,
         };
         if (n is { } nav) { Navigate(nav); e.Handled = true; }
@@ -437,6 +459,7 @@ public partial class MainWindow : Window
     private void Navigate(Nav nav)
     {
         if (nav == Nav.Back) { HidePanel(); return; }
+        if (nav is Nav.PrevTab or Nav.NextTab) { SwitchTab(nav == Nav.NextTab); return; }
         if (Keyboard.FocusedElement is not FrameworkElement el || !Root.IsAncestorOf(el))
         {
             FocusFirst();
@@ -485,6 +508,8 @@ public partial class MainWindow : Window
 
         if ((pressed & XInput.A) != 0) Navigate(Nav.Accept);
         if ((pressed & XInput.B) != 0) { Navigate(Nav.Back); return; }
+        if ((pressed & XInput.LB) != 0) Navigate(Nav.PrevTab);
+        if ((pressed & XInput.RB) != 0) Navigate(Nav.NextTab);
 
         const short T = 20000; // ~60% stick deflection
         Nav? dir =
@@ -507,8 +532,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Debug aid: renders the panel (with live data) to a PNG without showing a window.</summary>
-    public async Task SnapshotAsync(string path)
+    public async Task SnapshotAsync(string path, bool perfTab = false, int? heightPx = null)
     {
+        if (perfTab) TabPerf.IsChecked = true;
         UpdateClock();
         AdminPanel.Visibility = Hardware.IsElevated ? Visibility.Collapsed : Visibility.Visible;
         await _radios.InitAsync();
@@ -516,7 +542,7 @@ public partial class MainWindow : Window
         await Refresh(full: true);
         RootScale.ScaleX = RootScale.ScaleY = _cfg.UiScale;
         var work = Win32.PrimaryWorkArea();
-        var size = new Size(_cfg.WidthPx, Math.Max(600, work.Bottom - work.Top));
+        var size = new Size(_cfg.PhysicalWidth, heightPx ?? Math.Max(600, work.Bottom - work.Top));
         RootHost.Background = (Brush)FindResource("Bg");
         RootHost.Measure(size);
         RootHost.Arrange(new Rect(size));
