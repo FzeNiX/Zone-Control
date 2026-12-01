@@ -37,6 +37,14 @@ tools/install-service.ps1, uninstall-service.ps1
 reference/               mã dịch ngược app ZOTAC — CHỈ để tra giao thức/hằng số, bị gitignore
 ```
 
+## Cài đặt nhanh (bản đóng gói)
+
+Trên máy dev: `powershell -ExecutionPolicy Bypass -File tools\publish.ps1` → `dist\ZoneControl.zip`.
+Trên ZONE: giải nén, mở PowerShell **admin** trong thư mục đó, chạy `.\install.ps1`. Script kiểm tra .NET 8 / PawnIO /
+ViGEm / HidHide (chỉ cảnh báo, không tự cài), dừng panel + service, chép `C:\Tools\zonectl`, `C:\Tools\zonepanel` (giữ
+`zonepanel.json`, `profiles.json`, `state\`), cài/cập nhật service vào `C:\Program Files\ZoneControl\service`, đặt
+panel tự chạy khi đăng nhập (`-NoAutostart` để bỏ) và bật panel nếu đang ở phiên màn hình. Dùng lại để cập nhật.
+
 ## Build
 
 Cần .NET 8 SDK trở lên (máy chạy cần .NET 8 Desktop/Runtime x64, hoặc publish self-contained).
