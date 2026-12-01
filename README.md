@@ -1,324 +1,185 @@
-# zone-control
+<p align="center">
+  <img src="assets/icon-256.png" width="112" alt="ZoneControl icon">
+</p>
 
-Bộ phần mềm thay thế ZOTAC ONE Launcher (QuickSetting, DatabaseService, HandheldService, app Zotac.ONE)
-cho máy **ZOTAC ZONE** (Ryzen 7 8840U / Radeon 780M, Windows 11).
+<h1 align="center">ZoneControl</h1>
 
-Hiện có: thư viện lõi `ZoneCore`, CLI `zonectl` (GĐ0) và side panel `zonepanel` (GĐ1). Tất cả chạy song song
-được với phần mềm ZOTAC (không đụng HID, không đụng EC/quạt).
+<p align="center">
+  An open replacement for the ZOTAC ONE launcher on the <b>ZOTAC GAMING ZONE</b> handheld:<br>
+  a quick-settings side panel, a CLI and a small system service — no ZOTAC software required.
+</p>
 
-## Cấu trúc
+<p align="center">
+  <img src="docs/images/panel-overview.png" alt="ZonePanel: Basic, Performance, Controller and Buttons tabs">
+</p>
 
+> **Unofficial.** Not affiliated with or endorsed by ZOTAC. It talks to the APU's power management (SMU), the
+> embedded controller (fan) and the controller firmware directly. It was written and tested on one ZONE
+> (Ryzen 7 8840U, controller firmware 1.3.9.1, Windows 11). Use at your own risk.
+
+## Features
+
+**Quick-settings panel** (`zonepanel`) — slides in from the right edge when you press the **ZOTAC button**
+(it listens for the button's Ctrl+Win+F18 combo), fully usable with the gamepad (D-pad/stick, A, B, LB/RB for tabs)
+or touch, sized in physical pixels with its own scale so Windows' 150 % scaling does not blow it up.
+English and Vietnamese UI.
+
+| Tab | What's in it |
+|---|---|
+| **Basic** | Wi-Fi, Bluetooth, speaker mute, mic mute, stats overlay toggle, brightness, volume, per-game profile |
+| **Performance** | Windows power mode, **TDP** 8–28 W (slider + presets), CPU EPP, **fan** (EC auto / temperature curve / fixed %) |
+| **Controller** | vibration strength, stick dead zone, gyro aim on/off, RGB lighting (effect, brightness, speed, colour), save to controller |
+| **Buttons** | **remap any of 24 buttons** (back buttons M1/M2, touchpad directions, face/shoulder/trigger buttons…) to controller buttons, keys, key combos, mouse buttons or wheel; **dial** functions; **gyro aim** options |
+
+- **Gyro aim** — hold **L2** (configurable) and the gyro moves the right stick. The physical pad is mirrored to a
+  virtual Xbox 360 pad (ViGEmBus) and hidden from games (HidHide); it is un-hidden automatically if the panel exits.
+- **Per-game profiles** — tune TDP / power mode / EPP / fan / gyro / button mapping in a game, press *Save for this game*;
+  it is applied whenever that game is in front and the previous state comes back when it exits.
+- **Dials** under the sticks — brightness, volume, TDP, RGB brightness, mouse wheel or media keys.
+- **Controller shortcuts** — hold **View** + LB/RB (TDP −/+), D-pad (brightness / volume), Y (gyro), X (overlay), with an OSD.
+- **Stats overlay** — TDP and real package power, CPU temperature, fan rpm, battery % and W, clock.
+- **Safe changes** — every write remembers the original value first; *Restore original* puts it back.
+
+**Service** (`ZoneControlService`, runs as SYSTEM) keeps the chosen TDP applied (after sleep and if something else
+changes it), runs the fan curve, and hides the physical pad for gyro aim — so the panel itself never needs admin rights.
+
+**CLI** (`zonectl`) exposes all of it for scripting and testing:
+
+```text
+zonectl status                       # TDP, fan, EPP, power mode, battery, brightness, volume
+zonectl tdp set 15                   # through the service when it runs (kept applied)
+zonectl fan curve | fan set 60 | fan auto
+zonectl hid info                     # controller firmware, dead zones, vibration, RGB, stick curves
+zonectl hid map M1 key:f             # remap a button   (hid map M2 ctrl+shift+key:s, hid map RB lmb, …)
+zonectl hid save                     # store controller settings in its flash
+zonectl restore all                  # undo every change zonectl made
 ```
-ZoneControl.sln
-src/ZoneCore/            thư viện lõi (net8.0-windows)
-  Power/Tdp              TdpController: đọc/ghi STAPM/fast/slow (giới hạn cứng 8–30 W), 2 backend:
-                         pawnio (module ký RyzenSMU, mặc định) và ryzenadj (dự phòng)
-  Power/RyzenAdjNative   P/Invoke libryzenadj (viết theo header ryzenadj.h)
-  Power/Epp              EPP (PERFEPP/PERFEPP1) của power scheme đang dùng, qua powrprof
-  Power/PowerMode        Windows power mode = overlay scheme (Efficiency/Balanced/Performance)
-  Device/Battery         GetSystemPowerStatus + WMI root\WMI BatteryStatus/FullChargedCapacity
-  Device/Brightness      WMI WmiMonitorBrightness(Methods)
-  Device/Volume          Core Audio IAudioEndpointVolume (loa và mic mặc định)
-  Hid/HidDevice          truy cập HID tối giản (SetupAPI + hid.dll), mở chia sẻ
-  Hid/ZoneGamepad        giao thức cấu hình firmware tay cầm (GĐ2)
-  Ec/PawnIo, Ec/ZoneEc   EC (quạt, nhiệt độ) qua PawnIO + module ký sẵn LpcIO (GĐ4)
-  State/RestoreStore     lưu giá trị GỐC trước lần ghi đầu tiên (JSON)
-  ZoneSettings           đường ghi duy nhất: lưu giá trị gốc → ghi; Restore() trả lại
-src/zonectl/             CLI
-src/ZoneService/         service Windows (SYSTEM) giữ TDP, IPC named pipe (GĐ3)
-src/ZonePanel/           side panel WPF (GĐ1)
-  Native/ZotacKeyHook    low-level keyboard hook cho nút ZOTAC (LCtrl+LWin+F18)
-  Native/XInput          đọc tay cầm (xinput1_4) khi panel đang mở
-  Services/Hardware      mọi lệnh phần cứng chạy tuần tự trên thread nền
-  Services/Radios        Wi-Fi/Bluetooth qua Windows.Devices.Radios
-tools/fetch-ryzenadj.ps1 tải libryzenadj chính thức vào native/ryzenadj (không commit)
-tools/fetch-pawnio-modules.ps1  tải module PawnIO đã ký (LpcIO.bin) vào native/pawnio (không commit)
-tools/install-service.ps1, uninstall-service.ps1
-tools/make-icon.py       vẽ icon (chữ Z nghiêng kiểu gaming, có glow) → assets/icon.png, icon.ico (16–256 px), icon-preview.png
-reference/               mã dịch ngược app ZOTAC — CHỈ để tra giao thức/hằng số, bị gitignore
+
+## Requirements
+
+- ZOTAC GAMING ZONE with Windows 11 (other Phoenix/Hawk Point handhelds may work for TDP only).
+- [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0).
+- [PawnIO](https://pawnio.eu) driver — used for TDP (SMU) and the fan (EC) through its signed modules.
+- For gyro aim only: [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) and
+  [HidHide](https://github.com/nefarius/HidHide/releases). After installing HidHide, restart the controller
+  (sign out/in or reboot) so its filter attaches.
+
+## Install
+
+1. Download or build `ZoneControl.zip` (see [Build](#build)) and unpack it on the ZONE.
+2. Open **PowerShell as administrator** in that folder and run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
+   ```
+
+   It checks the prerequisites (warns only), installs `zonectl` and `zonepanel` to `C:\Tools\…`, the service to
+   `C:\Program Files\ZoneControl\service`, and starts the panel at sign-in. Run it again to update; your settings,
+   game profiles and restore data are kept.
+
+### Replacing the ZOTAC software
+
+ZoneControl and ZOTAC's services fight over the same hardware (the fan EC, the controller, the SMU), so once you are
+happy with ZoneControl stop them:
+
+```powershell
+sc.exe config ZotacHandheldService start= demand; Stop-Service ZotacHandheldService           # QuickSetting watchdog
+sc.exe config ZotacHandheldDatabaseService start= demand; Stop-Service ZotacHandheldDatabaseService
+Stop-Process -Name ZotacHandheldQuickSetting -ErrorAction SilentlyContinue
 ```
 
-## Cài đặt nhanh (bản đóng gói)
+Undo with `start= auto` + `Start-Service`. Nothing of ZOTAC's is deleted.
 
-Trên máy dev: `powershell -ExecutionPolicy Bypass -File tools\publish.ps1` → `dist\ZoneControl.zip`.
-Trên ZONE: giải nén, mở PowerShell **admin** trong thư mục đó, chạy `.\install.ps1`. Script kiểm tra .NET 8 / PawnIO /
-ViGEm / HidHide (chỉ cảnh báo, không tự cài), dừng panel + service, chép `C:\Tools\zonectl`, `C:\Tools\zonepanel` (giữ
-`zonepanel.json`, `profiles.json`, `state\`), cài/cập nhật service vào `C:\Program Files\ZoneControl\service`, đặt
-panel tự chạy khi đăng nhập (`-NoAutostart` để bỏ) và bật panel nếu đang ở phiên màn hình. Dùng lại để cập nhật.
+### Uninstall
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall-service.ps1     # gives TDP back, removes the service + its data
+Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name ZonePanel
+Remove-Item C:\Tools\zonepanel, C:\Tools\zonectl -Recurse
+```
+
+## Configuration
+
+`C:\Tools\zonepanel\zonepanel.json` (created on first run; quit the panel from its *Exit panel* button and start it
+again after editing):
+
+| Key | Meaning |
+|---|---|
+| `width`, `uiScale` | panel width in layout units and its own scale (physical width = width × uiScale; default 460 × 1.6) |
+| `language` | `auto`, `en`, `vi` |
+| `tdpMin`, `tdpMax`, `tdpPresets` | TDP range and preset buttons (hard limit 8–30 W) |
+| `captureZotacKey` | swallow the ZOTAC button's key so other apps do not also react |
+| `gyro` | `enabled`, `activation` (LT/RT/LB/RB/always), `fullScaleDps`, `verticalRatio`, `antiDeadzone`, `yawAxis`, `invertX`, `invertY` |
+| `hotkeys` | `enabled`, `modifier` (back/start/guide/ls/rs), `tdpStep`, `brightnessStep`, `volumeStep`, `overlayOnStart` |
+| `dials` | `left`, `right` (brightness/volume/tdp/rgb/scroll/media/none), `volumeStep`, `brightnessStep`, `invert` |
+
+Per-game profiles live in `C:\Tools\zonepanel\profiles.json`; the fan curve in `C:\ProgramData\ZoneControl\fan.json`
+(`[°C, %]` points); the service log in `C:\ProgramData\ZoneControl\service.log`.
+
+## How it works
+
+```text
+ zonepanel (user session)          zonectl (CLI)
+   UI, gamepad/touch, hotkeys,        scripting, diagnostics
+   gyro → ViGEm pad, profiles,            │
+   dials, overlay                         │
+        │  \\.\pipe\ZoneControl            │
+        └──────────────┬──────────────────┘
+               ZoneControlService (SYSTEM)
+               TDP keeper · fan curve · HidHide
+                        │
+                    ZoneCore (library)
+   ┌───────────────┬────────────────┬─────────────────┬──────────────┐
+   SMU (TDP)       EC (fan)         controller HID     Windows APIs
+   PawnIO          PawnIO           config channel,    powrprof, WMI,
+   RyzenSMU.bin    LpcIO.bin        dials              Core Audio, radios
+```
+
+The hardware details (controller HID protocol, button-mapping blocks, dial reports, EC map, SMU mailbox) are written
+up in [docs/hardware.md](docs/hardware.md). Development notes (Vietnamese) are in [docs/notes.vi.md](docs/notes.vi.md).
+
+### Safety notes
+
+- TDP is limited to 8–30 W in the library itself; the panel defaults to 8–28 W.
+- Only the two fan registers of the EC can be written; manual fan control is refused while ZOTAC's service runs
+  (it accesses the EC without a lock), is handed back to the EC when the service stops, the machine sleeps or reads
+  fail, and is forced to ≥ 80 % above 85 °C.
+- TDP goes through PawnIO's signed RyzenSMU module. The older path (libryzenadj with WinRing0 + inpoutx64) is only a
+  fallback: inpoutx64 caused a bugcheck (0x93) when two processes mapped the SMU table at once, so the library now
+  serialises all SMU access machine-wide and never keeps it open.
+- Controller changes stay in the controller's RAM until you press *Save to controller* / `zonectl hid save`.
 
 ## Build
 
-Cần .NET 8 SDK trở lên (máy chạy cần .NET 8 Desktop/Runtime x64, hoặc publish self-contained).
+Requires the .NET 8 SDK (or newer) on Windows and Python 3 with Pillow only to regenerate the icon.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\fetch-ryzenadj.ps1
-powershell -ExecutionPolicy Bypass -File tools\fetch-pawnio-modules.ps1
-dotnet publish src\zonectl -c Release -o artifacts\zonectl
-# self-contained (không cần runtime trên máy):
-dotnet publish src\zonectl -c Release -o artifacts\zonectl-sc --self-contained true
+powershell -ExecutionPolicy Bypass -File tools\publish.ps1    # → dist\ZoneControl\ and dist\ZoneControl.zip
 ```
 
-Copy cả thư mục `artifacts\zonectl` sang máy (ví dụ `C:\Tools\zonectl\`). `libryzenadj.dll`, `WinRing0x64.dll/.sys`,
-`inpoutx64.dll` phải nằm cạnh `zonectl.exe`.
+`publish.ps1` fetches the native pieces it needs into `native\` (not committed): the RyzenAdj Windows library
+(fallback backend) and the signed PawnIO modules, both pinned by version and SHA-256.
 
-## Dùng
-
-```
-zonectl status
-zonectl tdp get
-zonectl tdp set 15                       # stapm=fast=slow=15 W (8–28 W; 28–30 W cần --force)
-zonectl tdp set --stapm 15 --fast 20 --slow 17
-zonectl epp get | epp set 50 [--ac 40] [--dc 60]
-zonectl powermode get | powermode set efficiency|balanced|performance
-zonectl brightness [get] | brightness set 60
-zonectl volume [get] | volume set 40 | volume mute | volume unmute
-zonectl saved                            # xem giá trị gốc đã lưu
-zonectl restore [all|tdp|epp|powermode|brightness|volume]
+```text
+src/ZoneCore      library: power (TDP, EPP, power mode), EC, controller HID, devices, IPC, restore store
+src/ZoneService   Windows service
+src/ZonePanel     WPF side panel
+src/zonectl       CLI
+tools/            publish / install / fetch scripts, icon generator
 ```
 
-TDP cần quyền Administrator (RyzenAdj dùng driver WinRing0). Các lệnh khác chạy bằng quyền thường.
+## Third-party components
 
-**Khôi phục:** lần đầu một giá trị bị đổi, giá trị gốc được ghi vào `state\restore.json` cạnh exe
-(hoặc `%LOCALAPPDATA%\ZoneControl\` nếu thư mục exe không ghi được). Đổi tiếp nhiều lần vẫn giữ giá trị gốc ban đầu.
-`zonectl restore` ghi lại giá trị gốc và xoá bản ghi tương ứng.
-
-Lưu ý:
-- TDP do SMU giữ tới khi bị ghi đè; service ZOTAC (`ZotacHandheldDatabaseService`) sẽ ghi đè khi người dùng đổi
-  profile trong QuickSetting. Khởi động lại máy cũng trả về mặc định BIOS.
-- EPP đọc/ghi là giá trị trong power scheme; power mode overlay của Windows có thể còn điều chỉnh EPP thực tế.
-- Power mode overlay chỉ áp dụng khi plan là Balanced.
-
-## TDP qua PawnIO (thay libryzenadj + inpoutx64)
-
-`TdpController` mặc định dùng module ký **RyzenSMU.bin** của PawnIO: hộp thư MP1 (msg 0x3B10528, response 0x3B10578,
-args 0x3B10998; 0x14/0x15/0x16 = STAPM/fast/slow, mW) được ghi/đọc qua `ioctl_write/read_smu_register` của module
-(chỉ cho phép vùng 0x3B10xxx), bảng PM qua `ioctl_resolve/update/read_pm_table` (map trong driver PawnIO, không dùng
-inpoutx64). Mỗi giao dịch giữ mutex `Global\Access_PCI` (chuẩn chung với LibreHardwareMonitor) và mutex
-`Global\ZoneControl.RyzenAdj`. Chỉ bật cho Phoenix/Phoenix2/Hawk Point; CPU khác hoặc lỗi → tự lùi về libryzenadj.
-Chọn tay: biến môi trường `ZONE_TDP_BACKEND=pawnio|ryzenadj|auto`.
-
-Đã thử trên máy: đọc khớp libryzenadj (15/18/16 W, bảng 0x4C0009); đặt 12 W qua PawnIO → libryzenadj đọc 12/12/12;
-13/20/15 riêng lẻ; khôi phục; ZoneService đặt/giữ/thôi giữ TDP qua PawnIO. Từ đây WinRing0 + inpoutx64 không còn được
-nạp (trừ khi phải lùi về libryzenadj). `zonectl tdp get --direct` in tên backend.
-Trên máy đã xoá đăng ký driver `inpoutx64` (đang để AUTO_START) và WinRing0 không còn; chỉ còn PawnIO.
-
-## ZoneService (GĐ3)
-
-Service `ZoneControlService` (LocalSystem) sở hữu RyzenAdj và mở `\\.\pipe\ZoneControl` cho người dùng thường:
-
-- Panel và `zonectl tdp set <W>` tự đi qua service khi nó chạy → **panel không cần admin để đổi TDP**.
-- Service nhớ TDP mong muốn trong `%ProgramData%\ZoneControl\service.json`, áp lại lúc khởi động, sau sleep (power event)
-  và mỗi 10 s nếu giới hạn SMU bị đổi (enforce). `zonectl svc clear` hoặc "Khôi phục gốc" trong panel: thôi giữ TDP
-  và trả về giá trị trước khi service đổi lần đầu.
-- Mọi giá trị qua pipe đều bị ZoneCore kiểm tra (TDP 8–30 W). Log: `%ProgramData%\ZoneControl\service.log`.
-- Lệnh: `zonectl svc status`, `zonectl svc clear`, `zonectl tdp set 15` (qua service), `--direct` để bỏ qua service.
-- Chạy thử không cài: `zoneservice.exe --console` (PowerShell admin).
-- Cài/gỡ: `tools\install-service.ps1 -Source <thư mục publish>` (copy vào `C:\Program Files\ZoneControl\service`; service
-  SYSTEM không được chạy từ thư mục người dùng ghi được như `C:\Tools`), `tools\uninstall-service.ps1`.
-
-**Bài học (BSOD 0x93, 2026-12-01):** libryzenadj map bảng SMU qua `inpoutx64.sys` (2008), driver này giữ MỘT handle section
-chung. Service giữ bảng map lâu dài trong khi `zonectl` map/unmap song song → driver đóng nhầm handle → màn hình xanh
-`INVALID_KERNEL_HANDLE` (minidump: `inpoutx64.sys`, tiến trình `zoneservice.exe`). Sửa: `TdpController` giữ mutex
-toàn máy `Global\ZoneControl.RyzenAdj` suốt vòng đời và không bao giờ được giữ lâu (mở → dùng → đóng). Service ZOTAC
-(`ZotacHandheldDatabaseService`) cũng nạp libryzenadj bản cũ và không biết mutex này; các lần chạy song song với nó chưa gây
-lỗi, nhưng nên tắt nó khi GĐ3 thay thế đủ (quạt/chế độ tay cầm còn phụ thuộc nó).
-
-## Quạt / EC (GĐ4)
-
-EC của ZONE truy cập qua cổng Super I/O 0x4E/0x4F theo kiểu "EC RAM gián tiếp" của ITE: thanh ghi 0x2E/0x2F
-(index/data), 0x11 = byte cao địa chỉ, 0x10 = byte thấp, 0x12 = dữ liệu. Dùng PawnIO (driver ký, đã cài trên máy) với
-module `LpcIO.bin` (slot 1 = 0x4E/0x4F) — không cần WinRing0. Mỗi chuỗi truy cập giữ mutex
-`Global\Access_ISABUS.HTP.Method` (chuẩn chung của LibreHardwareMonitor/HWiNFO).
-
-| Địa chỉ EC | Ý nghĩa |
-|---|---|
-| 0x44A | 1 = điều khiển quạt bằng tay, 0 = EC tự động |
-| 0x44B | duty quạt 0–255 |
-| 0x462 | nhiệt độ CPU °C |
-| 0x470 | một nhiệt độ khác (°C, đang tìm hiểu) |
-| 0x476/0x477 | tốc độ quạt RPM (byte cao/thấp) — quạt tắt hẳn ở tải thấp (0 rpm) |
-
-Điều khiển quạt (ZoneService, lưu trong `%ProgramData%\ZoneControl\fan.json`):
-
-- **Auto**: EC tự điều khiển (không ghi gì). **Fixed**: duty cố định. **Curve**: duty theo nhiệt độ CPU, nội suy tuyến tính
-  giữa các điểm `[°C, %]` trong `fan.json` (mặc định 45→0, 55→30, 65→45, 75→65, 85→85, 90→100), giảm tối đa 5 %/2 s.
-- An toàn: trả quyền cho EC khi service dừng/tắt máy/sleep, khi lỗi 3 lần liên tiếp; ≥ 85 °C duty tối thiểu 80 %;
-  chỉ cho ghi 2 ô 0x44A/0x44B; từ chối ghi nếu `ZotacHandheldDatabaseService` đang chạy (nó truy cập EC không khoá).
-- Panel: thẻ "Quạt" trong tab Hiệu năng (Tự động / Đường cong / Cố định + thanh trượt); "Khôi phục gốc" trả quạt về Auto.
-- `zonectl fan`, `zonectl fan set 60`, `zonectl fan curve`, `zonectl fan auto` (qua service; `--direct` ghi một lần để thử),
-  `zonectl ec dump 440 64` (hex dump chỉ đọc).
-- Đã thử trên máy: 40 % ≈ 2200 rpm, 60 % ≈ 3100 rpm, 70 % ≈ 3500 rpm, 0 % quạt dừng; dừng service → EC tự động lại.
-
-## Phím tắt tay cầm, OSD, overlay
-
-Giữ **View (Back)** rồi bấm: **LB/RB** TDP −/+1 W · **D-pad ↑/↓** độ sáng ±10 · **←/→** âm lượng ±10 · **Y** bật/tắt gyro aim ·
-**X** bật/tắt overlay. Mỗi lần hiện OSD 1,5 s ở giữa phía trên (xuyên chuột, không lấy focus). Panel đọc tay cầm 25 Hz
-ở nền, tạm nghỉ khi panel đang mở. Lưu ý: game vẫn thấy các nút này (trừ khi đang chạy gyro aim).
-Overlay (ô "Overlay" ở tab Cơ bản hoặc View+X): một dòng góc trái trên — TDP (công suất thật), nhiệt CPU, quạt, pin %/W,
-giờ; chưa có FPS (cần PresentMon/ETW). Cấu hình `zonepanel.json` → `hotkeys`: `enabled`, `modifier` (back/start/guide/
-ls/rs), `tdpStep`, `brightnessStep`, `volumeStep`, `overlayOnStart`. Thử không màn hình: `zonepanel --hotkey-test tdp+ vol-`.
-
-**Hai núm xoay (dial) dưới cần analog:** báo qua HID `mi_01&col01` (usage 1/5), input report 3 — byte dữ liệu 2:
-bit 0/1 = dial phải lên/xuống, bit 3/4 = dial trái lên/xuống, mỗi nấc một report, **không có sự kiện nhấn**. Windows bỏ
-qua report này (trước đây service ZOTAC xử lý), nên panel đọc ở luồng nền, gộp nấc mỗi 60 ms rồi làm theo chức năng chọn
-ở tab Nút: Sáng / Âm / TDP / RGB / Cuộn chuột / Media (bài sau-trước) / Tắt; mặc định trái = độ sáng, phải = âm lượng
-(`dials` trong `zonepanel.json`: `left`, `right`, `volumeStep`, `brightnessStep`, `invert`). `zonectl hid dials 10`
-in report thô trong 10 s để kiểm tra.
-
-Giới hạn sạc pin: **không làm** — app ZOTAC không có tính năng này và không có địa chỉ EC nào được ghi lại; ghi mò vào EC
-có thể làm hỏng việc sạc.
-
-## Hồ sơ theo game
-
-Thẻ "Hồ sơ game" ở tab Cơ bản. Panel xem cửa sổ đang ở trên cùng mỗi 2 s (bỏ qua Explorer, Steam, trình duyệt, chính
-panel…). Chỉnh TDP/chế độ nguồn/EPP/quạt/gyro/map nút trong game rồi bấm **Lưu cho game này** → `profiles.json` cạnh
-panel (theo tên exe, ví dụ `eldenring.exe`; map nút lưu nguyên khối firmware, chỉ những nút khác mặc định).
-
-- Game có hồ sơ lên trên cùng → panel ghi lại giá trị hiện tại của đúng những mục hồ sơ đặt (gồm cả "service chưa giữ
-  TDP"), rồi áp hồ sơ. Alt-Tab ra ngoài vẫn giữ; game thoát → trả lại các giá trị đó.
-- Khi lưu hồ sơ lúc game đang chạy, "trạng thái trước" là trạng thái lúc panel thấy game lần đầu.
-- Thử không cần màn hình: `zonepanel --profile-test` (Notepad đóng vai game: TDP 12 W, quạt 40 %, M1 → F; đóng Notepad →
-  về lại đúng như trước — đã thử trên máy).
-
-## Gyro aim (giữ L2 → gyro điều khiển cần phải)
-
-Cần **ViGEmBus** (tay cầm Xbox 360 ảo) và **HidHide** (giấu tay cầm thật khỏi game) của Nefarius — đã cài trên máy
-(ViGEmBus 1.22.0, HidHide 1.5.230, bản ký chính thức từ GitHub). Sau khi cài HidHide phải khởi động lại thiết bị tay cầm
-(`pnputil /restart-device`) hoặc máy để bộ lọc gắn vào.
-
-- Panel (phiên người dùng) đọc tay cầm thật qua XInput (~500 Hz), tạo tay cầm ảo, chép mọi nút/cần/cò sang; khi giữ L2
-  (cấu hình được) thì cộng tốc độ xoay gyro (cảm biến BMI160 qua Windows.Devices.Sensors, luồng riêng) vào cần phải.
-  Rung từ game được chuyển về tay cầm thật.
-- ZoneService (SYSTEM) cấu hình HidHide: thêm panel vào danh sách được thấy, giấu `HID\...IG_00` và `USB\...MI_00`
-  (bàn phím/chuột ảo MI_01 — nút ZOTAC — không bị giấu), rồi chỉ bật/tắt cloak. **Tự hiện lại tay cầm** khi panel thoát
-  hoặc chết (kiểm tra mỗi 2 s; thử: giết panel → tay cầm hiện lại sau ~2 s), khi service khởi động và khi service dừng.
-- Bật: tab Tay cầm → "Gyro aim" (lưu vào `zonepanel.json`, tự bật lại khi panel khởi động).
-- Cấu hình `zonepanel.json` → `gyro`: `activation` (LT/RT/LB/RB/always), `triggerThreshold`, `fullScaleDps` (độ/giây cho
-  lệch cần tối đa — nhỏ hơn = nhạy hơn), `verticalRatio`, `antiDeadzone`, `noiseDps`, `yawAxis` (y hoặc z), `invertX`, `invertY`.
-- Kiểm tra không cần màn hình: `zonepanel --gyro-test 10 [--always]`; `zonectl xinput` cho biết một tiến trình thường
-  (như game) thấy những slot nào.
-- Bài học: `HidHideCLI` chỉ cho một client mỗi lúc và `--dev-unhide` trên thiết bị USB từng treo → service chỉ cấu hình
-  danh sách một lần, sau đó chỉ bật/tắt cloak, mọi lời gọi CLI giới hạn 10 s; client pipe chờ tối đa 15 s.
-
-## Cài đặt firmware tay cầm (GĐ2)
-
-Kênh cấu hình: interface `mi_03` của VID 0x1EE9 (hoặc 0x1E19) PID 0x1590, collection usage 1/0, output/input report 65 byte
-(report ID 0). Gói 64 byte: `[0]=0xE1`, `[2]`=số thứ tự, `[3]=60`, `[4]`=lệnh, `[5..61]`=tham số, `[62..63]`=CRC-16
-big-endian trên byte 4..61 (CRC-16/CCITT đảo bit, poly 0x8408, init 0). Phản hồi về input report cùng lệnh ở `[4]`.
-
-```
-zonectl hid list | hid info
-zonectl hid deadzone set 10 85 10 85     # cần trái/phải: vùng chết tâm, vùng chết rìa (%)
-zonectl hid trigger set 2 100 2 100      # cò trái/phải: đầu, cuối (%)
-zonectl hid vibration set 100 100        # rung trái/phải 0-100
-zonectl hid led set --effect rainbow --speed normal --brightness 75
-zonectl hid colors 0 set FF8800          # bộ màu 0 hoặc 1: 1 màu cho cả 10 LED, hoặc 10 màu
-zonectl hid curve 0                      # đường cong cần trái (4 điểm x,y)
-zonectl hid map                          # map của mọi nút (profile đang dùng)
-zonectl hid map M1 key:f                 # nút sau M1 → phím F
-zonectl hid map M2 ctrl+shift+key:s      # tổ hợp phím (tối đa 6 phím + Ctrl/Shift/Alt/Win)
-zonectl hid map RB lmb                   # → chuột trái; đích khác: a b x y lb rb lt rt up down left right ls rs,
-                                         #   lmb rmb mmb mb4 mb5 wheelup wheeldown, none (tắt nút)
-zonectl hid save                         # ghi vào flash của tay cầm
-zonectl restore hid-deadzone             # (hoặc restore all)
-```
-
-- Thay đổi chỉ nằm trong RAM của tay cầm tới khi tắt máy, trừ khi chạy `hid save`. Mỗi lệnh ghi lưu giá trị gốc như GĐ0.
-- Đọc/ghi được ngay cả khi `ZotacHandheldDatabaseService` đang chạy (mở HID chế độ chia sẻ, mỗi handle nhận bản sao phản hồi).
-  Nhưng service đó có CSDL profile riêng và sẽ ghi đè khi đổi profile/khởi động lại/thức dậy — dứt điểm ở GĐ3.
-- Rung: firmware chỉ dùng 2 byte đầu của lệnh (trái/phải); app gốc cũng vậy.
-- Map nút (lệnh 0xA1 ghi / 0xA2 đọc): nguồn = M1 M2, 4 hướng của 2 touchpad, LB RB LT RT A B X Y, D-pad, LS RS. Khối đích 32 byte:
-  [0..3] bitmap nút tay cầm, [4] Ctrl/Shift/Alt/Win (bit), [6..11] mã phím HID usage, [12] nút chuột (bit), [15] cuộn
-  (1 lên, 0xFF xuống), phần còn lại là di chuyển chuột. Được lưu/khôi phục nguyên khối (`restore hid-map-m1`...).
-  Mặc định đọc được trên máy: M1/M2 trống, cạnh trái/phải touchpad phải = chuột trái/phải, các nút khác = chính nó.
-- Đã thử trên máy (fw 1.3.9.1, hw 1.5.0): đọc toàn bộ; ghi + đọc lại + khôi phục vùng chết cần/cò, rung, LED, màu.
-  Map nút: ghi + đọc lại + khôi phục M1/M2/RB. Chưa thử: hiệu ứng đèn nhìn bằng mắt, `hid save`, đổi profile,
-  bấm thử nút đã map trên màn hình.
-
-## zonepanel (GĐ1)
-
-```powershell
-dotnet publish src\ZonePanel -c Release -o artifacts\zonepanel
-```
-Copy `artifacts\zonepanel` vào `C:\Tools\zonepanel\` và mở `zonepanel.exe`.
-
-- Bám mép phải màn hình chính, cao bằng vùng làm việc (trừ taskbar), luôn nằm trên, không hiện ở taskbar/Alt-Tab
-  (WS_EX_TOOLWINDOW), ẩn khi bấm ra ngoài, Esc/B hoặc bấm lại nút ZOTAC.
-- **Scale riêng, bỏ qua DPI Windows:** 1 đơn vị bố cục = `uiScale` pixel vật lý (mặc định 1.6). Rộng thật = `width` × `uiScale`
-  (mặc định 460 × 1.6 = 736 px). Windows để 150% hay 100% đều không ảnh hưởng.
-- Bốn tab **Cơ bản** (Wi-Fi, Bluetooth, loa, mic, độ sáng, âm lượng), **Hiệu năng** (chế độ nguồn, TDP, EPP, quạt,
-  khôi phục), **Tay cầm** (rung, vùng chết tâm của 2 cần, bật/tắt gyro aim, đèn RGB, khôi phục, lưu vào tay cầm) và
-  **Nút** (map nút: chọn nút nguồn → chọn một hay nhiều đích → Áp dụng / Mặc định / Lưu; chỉnh gyro: độ nhạy −/+,
-  nút kích hoạt L2/R2/L1/R1/Luôn, đảo X/Y — áp dụng ngay khi đang chạy). LB/RB hoặc PageUp/PageDown để chuyển tab.
-  Tab Nút dài hơn màn hình nên cuộn được bằng cảm ứng (các tab khác không cuộn để vuốt không đụng thanh trượt). Ở 1.6× (tới khoảng 1.9×) mỗi tab vừa một màn hình 1080p, không phải cuộn.
-- Nội dung: đồng hồ, pin, Wi-Fi, Bluetooth, tắt loa, tắt mic, độ sáng, âm lượng, chế độ nguồn Windows,
-  TDP (slider + preset), EPP, "Khôi phục gốc" (TDP/EPP/chế độ nguồn về giá trị trước lần đổi đầu tiên), "Thoát panel".
-- Điều khiển: cảm ứng/chuột; bàn phím mũi tên/Enter/Space/Esc; tay cầm D-pad hoặc cần trái = di chuyển
-  (trái/phải trên slider = chỉnh), A = chọn, B = đóng, LB/RB = đổi tab. Tay cầm chỉ được đọc khi panel đang mở.
-- Nút ZOTAC: hook WH_KEYBOARD_LL bắt LCtrl+LWin+F18. Với `captureZotacKey: true`, F18 bị nuốt nên QuickSetting gốc
-  không mở cùng lúc, và một phím giả (VK 0xFF) được gửi để nhả Win không mở Start menu.
-- Dòng lệnh: `zonepanel` (mở/hiện), `--hidden` (chạy ẩn), `--toggle`, `--exit`, `--snapshot file.png [--perf] [--height N]` (render ra ảnh, để debug).
-- Cấu hình `zonepanel.json` cạnh exe (tạo tự động lần đầu): `width`, `uiScale`, `side`, `tdpMin`, `tdpMax`, `tdpPresets`,
-  `captureZotacKey`, `hideOnDeactivate`, `gamepad`, `reapplyTdpOnResume`, `use24hClock`,
-  `language` (`auto` = theo ngôn ngữ Windows, `vi`, `en`; thử nhanh bằng `zonepanel --lang en`). Sửa xong thì thoát panel rồi mở lại.
-
-**Quyền admin cho RyzenAdj:** panel chạy quyền thường (asInvoker). Mọi thứ trừ TDP chạy được không cần admin; mục TDP bị khoá
-và có nút "Mở lại với quyền admin" (hiện hộp UAC, bản thường tự thoát và nhường cho bản admin). Để khỏi bấm UAC mỗi lần:
-tạo scheduled task "At logon" + "Run with highest privileges" chạy `zonepanel.exe --hidden` (chưa tạo — cần người dùng đồng ý).
-Lâu dài (GĐ3) TDP sẽ do service riêng (SYSTEM) làm qua named pipe, panel không cần admin.
-Lưu ý: hook của tiến trình quyền thường có thể không nhận phím khi cửa sổ đang focus là app chạy admin (UIPI);
-chạy panel bằng admin thì không bị.
-
-### Tắt QuickSetting gốc (đã làm trên máy 2026-12-01)
-
-`ZotacHandheldService` chỉ làm watchdog: cứ 5 s chạy lại `ZotacHandheldQuickSetting.exe` vào phiên người dùng
-(và nạp RyzenAdj/WinRing0). Đã chuyển nó sang Manual và dừng; `ZotacHandheldDatabaseService` vẫn chạy (HID, quạt, RGB).
-Không sửa/xoá file nào trong `C:\Program Files\Zotac\QuickSetting\` (QsScaleHook giữ nguyên).
-
-```powershell
-sc.exe config ZotacHandheldService start= demand
-Stop-Service ZotacHandheldService; Stop-Process -Name ZotacHandheldQuickSetting
-```
-Hoàn tác:
-```powershell
-sc.exe config ZotacHandheldService start= auto; Start-Service ZotacHandheldService
-```
-
-## Thành phần bên thứ ba
-
-| Thành phần | Nguồn | License |
+| Component | Use | License |
 |---|---|---|
-| ViGEmBus 1.22.0, HidHide 1.5.230 | https://github.com/nefarius (cài riêng trên máy, không phân phối kèm) | BSD-3 / MIT |
-| Nefarius.ViGEm.Client 1.21.256 | NuGet | MIT |
-| PawnIO module RyzenSMU.bin 0.2.12 | cùng gói PawnIO.Modules | LGPL-2.1 |
-| PawnIO module LpcIO.bin 0.2.12 | https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12 (sha256 `09698897…af9d`) | LGPL-2.1 |
-| PawnIO driver/PawnIOLib.dll | https://pawnio.eu (cài sẵn trên máy, không phân phối kèm) | GPL-2.0 (driver) |
-| libryzenadj.dll v0.19.0 | https://github.com/FlyGoat/RyzenAdj/releases/tag/v0.19.0 (`libryzenadj-win64.zip`, sha256 `d5c3c35f…dae6`) | LGPL-3.0 (liên kết động) |
-| WinRing0x64.dll/.sys | đi kèm zip RyzenAdj (OpenLibSys) | BSD-style; driver có CVE-2020-14979 — sẽ thay bằng PawnIO ở GĐ4 |
-| inpoutx64.dll | đi kèm zip RyzenAdj | freeware |
-| System.Management | NuGet, Microsoft | MIT |
+| [PawnIO](https://pawnio.eu) driver + [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) (RyzenSMU, LpcIO) | SMU and EC access | GPL-2.0 (driver, installed separately) / LGPL-2.1 (modules) |
+| [RyzenAdj](https://github.com/FlyGoat/RyzenAdj) (`libryzenadj`) | fallback TDP backend | LGPL-3.0 (dynamically loaded) |
+| [ViGEmBus](https://github.com/nefarius/ViGEmBus), [HidHide](https://github.com/nefarius/HidHide) | gyro aim (installed separately) | BSD-3-Clause / MIT |
+| [Nefarius.ViGEm.Client](https://github.com/nefarius/ViGEm.NET) | virtual pad client | MIT |
+| System.Management, System.ServiceProcess.ServiceController, System.Threading.AccessControl | .NET packages | MIT |
 
-Driver `WinRing0x64.sys` trong bản v0.19.0 trùng hash với bản ZOTAC cài sẵn (`WinRing0_1_2_0`) nên hai bên dùng chung được.
+Protocol constants were learned by studying how the stock software talks to the hardware; no ZOTAC code is included.
 
-## Đã kiểm thử (ZOTAC ZONE, 2026-12-01)
+## License
 
-`status` đọc đúng: HawkPoint, TDP 28/28/28 W, EPP AC=33 DC=50, power mode Performance, pin, độ sáng 67%, âm lượng 100%.
-`tdp set 15` → SMU báo 15/15/15 W, giữ sau 8 s (service ZOTAC không ghi đè); `tdp set --fast 20` → 15/20/15;
-`restore` → 28/28/28. EPP, power mode, độ sáng, âm lượng/mute: ghi → đọc lại đúng → khôi phục đúng.
-Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ chối và không tạo bản ghi khôi phục.
-
-## Lộ trình
-
-- **GĐ0 (xong):** ZoneCore + zonectl — TDP, EPP, power mode, pin, độ sáng, âm lượng, có khôi phục.
-- **GĐ1 (xong, chờ kiểm tra trên màn hình):** side panel `zonepanel` (WPF), bật bằng nút ZOTAC, dùng ZoneCore trực tiếp;
-  vẫn chạy cạnh service ZOTAC. QuickSetting gốc chưa bị tắt.
-- **GĐ2 (lõi, CLI, tab Tay cầm xong; chưa có map nút/profile/đường cong trong panel):** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
-  RGB Spectra, deadzone, độ nhạy, rung, profile. Khi thử phải dừng `ZotacHandheldDatabaseService` để tránh tranh HID.
-- **GĐ3 (đang làm):** service riêng (SYSTEM, IPC named pipe). Xong: giữ TDP (áp lại lúc khởi động/sau sleep/khi bị đổi),
-  panel đổi TDP không cần admin. Đã cài trên máy 2026-12-01 (`ZoneControlService`, Automatic, LocalSystem,
-  tự khởi động lại khi lỗi). Còn: áp lại cài đặt tay cầm, profile theo game, rồi tắt
-  `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
-- **GĐ4 (đang làm):** quạt qua EC + PawnIO xong (Auto/Fixed/Curve, có chốt an toàn); `ZotacHandheldDatabaseService` đã
-  dừng (Manual) từ 2026-12-01. Còn: kiểm tra những gì service ZOTAC từng lo (chế độ tay cầm, touchpad/chuột, núm xoay)
-  và làm thay; map nút (firmware + CLI + tab Nút); gyro aim (xong, cần chỉnh trên màn hình); hồ sơ theo game (xong); đổi profile tay cầm; đường cong cần analog; (đã thay libryzenadj/inpoutx64 bằng
-  PawnIO RyzenSMU); calibration/cập nhật firmware (rủi ro cao, để cuối).
+To be decided by the author before the first public release.

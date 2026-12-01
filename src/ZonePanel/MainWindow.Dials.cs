@@ -155,7 +155,7 @@ public partial class MainWindow
                 var rb = new RadioButton
                 {
                     Style = seg, GroupName = left ? "dialL" : "dialR", Content = L(label), Tag = mode,
-                    MinHeight = 34, FontSize = 13, Padding = new Thickness(1), Margin = new Thickness(2),
+                    MinHeight = 34, FontSize = 12, Padding = new Thickness(0), Margin = new Thickness(1.5),
                     IsChecked = (left ? _cfg.Dials.Left : _cfg.Dials.Right) == mode,
                 };
                 rb.Checked += (_, _) =>

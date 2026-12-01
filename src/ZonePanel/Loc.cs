@@ -56,7 +56,7 @@ public static class Loc
         ["Độ sáng {0}%"] = "Brightness {0}%", ["Âm lượng {0}%"] = "Volume {0}%",
         ["Gyro aim: bật"] = "Gyro aim: on", ["Gyro aim: tắt"] = "Gyro aim: off", ["quạt"] = "fan",
         ["Núm xoay (xoay lên = tăng)"] = "Dials (turn up = increase)", ["Trái"] = "Left", ["Phải"] = "Right",
-        ["Sáng"] = "Bright", ["Âm"] = "Vol", ["Cuộn"] = "Scroll", ["Đèn RGB {0}%"] = "RGB lighting {0}%",
+        ["Sáng"] = "Light", ["Âm"] = "Vol", ["Cuộn"] = "Scroll", ["Đèn RGB {0}%"] = "RGB lighting {0}%",
         ["Bật"] = "On", ["giữ L2 để ngắm bằng gyro"] = "hold L2 to aim with gyro", ["giữ {0} để ngắm bằng gyro"] = "hold {0} to aim with gyro",
         ["Quạt"] = "Fan", ["Tự động"] = "Auto", ["Đường cong"] = "Curve", ["Cố định"] = "Fixed",
         ["{0} rpm · {1}% · {2} °C"] = "{0} rpm · {1}% · {2} °C",
