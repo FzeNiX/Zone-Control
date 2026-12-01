@@ -35,6 +35,7 @@ public static class Loc
         ["Khôi phục gốc (TDP · EPP · nguồn · quạt)"] = "Restore original (TDP · EPP · power · fan)",
         ["SMU: giới hạn {0} · đang dùng {1} W · {2} °C"] = "SMU: limit {0} · using {1} W · {2} °C",
         ["Đã đặt TDP {0} W"] = "TDP set to {0} W",
+        ["Bật"] = "On", ["giữ L2 để ngắm bằng gyro"] = "hold L2 to aim with gyro", ["giữ {0} để ngắm bằng gyro"] = "hold {0} to aim with gyro",
         ["Quạt"] = "Fan", ["Tự động"] = "Auto", ["Đường cong"] = "Curve", ["Cố định"] = "Fixed",
         ["{0} rpm · {1}% · {2} °C"] = "{0} rpm · {1}% · {2} °C",
         ["Áp lại TDP {0} W sau khi thức dậy"] = "Re-applied TDP {0} W after resume",

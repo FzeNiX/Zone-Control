@@ -125,6 +125,26 @@ module `LpcIO.bin` (slot 1 = 0x4E/0x4F) — không cần WinRing0. Mỗi chuỗi
   `zonectl ec dump 440 64` (hex dump chỉ đọc).
 - Đã thử trên máy: 40 % ≈ 2200 rpm, 60 % ≈ 3100 rpm, 70 % ≈ 3500 rpm, 0 % quạt dừng; dừng service → EC tự động lại.
 
+## Gyro aim (giữ L2 → gyro điều khiển cần phải)
+
+Cần **ViGEmBus** (tay cầm Xbox 360 ảo) và **HidHide** (giấu tay cầm thật khỏi game) của Nefarius — đã cài trên máy
+(ViGEmBus 1.22.0, HidHide 1.5.230, bản ký chính thức từ GitHub). Sau khi cài HidHide phải khởi động lại thiết bị tay cầm
+(`pnputil /restart-device`) hoặc máy để bộ lọc gắn vào.
+
+- Panel (phiên người dùng) đọc tay cầm thật qua XInput (~500 Hz), tạo tay cầm ảo, chép mọi nút/cần/cò sang; khi giữ L2
+  (cấu hình được) thì cộng tốc độ xoay gyro (cảm biến BMI160 qua Windows.Devices.Sensors, luồng riêng) vào cần phải.
+  Rung từ game được chuyển về tay cầm thật.
+- ZoneService (SYSTEM) cấu hình HidHide: thêm panel vào danh sách được thấy, giấu `HID\...IG_00` và `USB\...MI_00`
+  (bàn phím/chuột ảo MI_01 — nút ZOTAC — không bị giấu), rồi chỉ bật/tắt cloak. **Tự hiện lại tay cầm** khi panel thoát
+  hoặc chết (kiểm tra mỗi 2 s; thử: giết panel → tay cầm hiện lại sau ~2 s), khi service khởi động và khi service dừng.
+- Bật: tab Tay cầm → "Gyro aim" (lưu vào `zonepanel.json`, tự bật lại khi panel khởi động).
+- Cấu hình `zonepanel.json` → `gyro`: `activation` (LT/RT/LB/RB/always), `triggerThreshold`, `fullScaleDps` (độ/giây cho
+  lệch cần tối đa — nhỏ hơn = nhạy hơn), `verticalRatio`, `antiDeadzone`, `noiseDps`, `yawAxis` (y hoặc z), `invertX`, `invertY`.
+- Kiểm tra không cần màn hình: `zonepanel --gyro-test 10 [--always]`; `zonectl xinput` cho biết một tiến trình thường
+  (như game) thấy những slot nào.
+- Bài học: `HidHideCLI` chỉ cho một client mỗi lúc và `--dev-unhide` trên thiết bị USB từng treo → service chỉ cấu hình
+  danh sách một lần, sau đó chỉ bật/tắt cloak, mọi lời gọi CLI giới hạn 10 s; client pipe chờ tối đa 15 s.
+
 ## Cài đặt firmware tay cầm (GĐ2)
 
 Kênh cấu hình: interface `mi_03` của VID 0x1EE9 (hoặc 0x1E19) PID 0x1590, collection usage 1/0, output/input report 65 byte
@@ -211,6 +231,8 @@ sc.exe config ZotacHandheldService start= auto; Start-Service ZotacHandheldServi
 
 | Thành phần | Nguồn | License |
 |---|---|---|
+| ViGEmBus 1.22.0, HidHide 1.5.230 | https://github.com/nefarius (cài riêng trên máy, không phân phối kèm) | BSD-3 / MIT |
+| Nefarius.ViGEm.Client 1.21.256 | NuGet | MIT |
 | PawnIO module LpcIO.bin 0.2.12 | https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12 (sha256 `09698897…af9d`) | LGPL-2.1 |
 | PawnIO driver/PawnIOLib.dll | https://pawnio.eu (cài sẵn trên máy, không phân phối kèm) | GPL-2.0 (driver) |
 | libryzenadj.dll v0.19.0 | https://github.com/FlyGoat/RyzenAdj/releases/tag/v0.19.0 (`libryzenadj-win64.zip`, sha256 `d5c3c35f…dae6`) | LGPL-3.0 (liên kết động) |
@@ -240,5 +262,5 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
   `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
 - **GĐ4 (đang làm):** quạt qua EC + PawnIO xong (Auto/Fixed/Curve, có chốt an toàn); `ZotacHandheldDatabaseService` đã
   dừng (Manual) từ 2026-12-01. Còn: kiểm tra những gì service ZOTAC từng lo (chế độ tay cầm, touchpad/chuột, núm xoay)
-  và làm thay; map nút sang chuột/bàn phím; đổi profile tay cầm; đường cong cần analog; thay libryzenadj/inpoutx64 bằng
+  và làm thay; map nút (xong ở firmware + CLI, còn giao diện); gyro aim (xong, cần chỉnh trên màn hình); đổi profile tay cầm; đường cong cần analog; thay libryzenadj/inpoutx64 bằng
   module PawnIO RyzenSMU; calibration/cập nhật firmware (rủi ro cao, để cuối).

@@ -35,6 +35,7 @@ internal sealed class ServiceCore : IDisposable
 {
     private readonly TdpKeeper _tdp = new();
     private readonly FanReader _fan = new();
+    private readonly HideKeeper _hide = new();
     private PipeServer? _pipe;
 
     public void Start()
@@ -42,7 +43,8 @@ internal sealed class ServiceCore : IDisposable
         Log.Write($"ZoneService {typeof(ServiceCore).Assembly.GetName().Version} starting (pid {Environment.ProcessId})");
         _tdp.Start();
         _fan.Start();
-        _pipe = new PipeServer(_tdp, _fan);
+        _hide.Start();
+        _pipe = new PipeServer(_tdp, _fan, _hide);
         _pipe.Start();
     }
 
@@ -55,7 +57,7 @@ internal sealed class ServiceCore : IDisposable
         Log.Write("ZoneService stopped");
     }
 
-    public void Dispose() { _fan.Dispose(); _tdp.Dispose(); }
+    public void Dispose() { _hide.Dispose(); _fan.Dispose(); _tdp.Dispose(); }
 }
 
 internal sealed class WinService : ServiceBase

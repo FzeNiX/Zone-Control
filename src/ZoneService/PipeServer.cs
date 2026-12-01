@@ -16,11 +16,12 @@ internal sealed class PipeServer
     private const int MaxInstances = 4;
     private readonly TdpKeeper _tdp;
     private readonly FanReader _fan;
+    private readonly HideKeeper _hide;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Task> _loops = new();
     private string? _lastError;
 
-    public PipeServer(TdpKeeper tdp, FanReader fan) { _tdp = tdp; _fan = fan; }
+    public PipeServer(TdpKeeper tdp, FanReader fan, HideKeeper hide) { _tdp = tdp; _fan = fan; _hide = hide; }
 
     public void Start()
     {
@@ -107,6 +108,14 @@ internal sealed class PipeServer
                 case "tdp.set" when req.Watts is double w:
                     _tdp.Set(w);
                     return new ServiceResponse(true, Tdp: _tdp.Read(), DesiredTdp: _tdp.Desired, Enforce: _tdp.Enforce, Version: version);
+                case "pad.hide" when req.Pid is int pid:
+                {
+                    var devs = _hide.Hide(pid);
+                    return new ServiceResponse(true, Error: string.Join(" | ", devs), Version: version);
+                }
+                case "pad.show":
+                    _hide.Release("client request");
+                    return new ServiceResponse(true, Version: version);
                 case "tdp.clear":
                     var lines = _tdp.Clear();
                     return new ServiceResponse(true, Error: string.Join(" | ", lines), Tdp: _tdp.Read(), DesiredTdp: null, Version: version);

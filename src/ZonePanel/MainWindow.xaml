@@ -147,13 +147,19 @@
           <Border Style="{StaticResource CardBorder}">
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
-              <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
               <TextBlock Text="Rung" FontWeight="SemiBold" VerticalAlignment="Center"/>
               <Slider x:Name="VibSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="10" LargeChange="20" TickFrequency="5" ValueChanged="Vib_ValueChanged"/>
               <TextBlock x:Name="VibText" Grid.Column="2" Text="--" HorizontalAlignment="Right" VerticalAlignment="Center"/>
               <TextBlock Grid.Row="1" Text="Vùng chết cần" FontWeight="SemiBold" VerticalAlignment="Center"/>
               <Slider x:Name="DzSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="30" SmallChange="1" LargeChange="5" TickFrequency="1" ValueChanged="Dz_ValueChanged"/>
               <TextBlock x:Name="DzText" Grid.Row="1" Grid.Column="2" Text="--" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              <TextBlock Grid.Row="2" Text="Gyro aim" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <TextBlock x:Name="GyroText" Grid.Row="2" Grid.Column="1" Text="giữ L2 để ngắm bằng gyro" Foreground="{StaticResource Sub}"
+                         FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              <ToggleButton x:Name="GyroBtn" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Right" Style="{StaticResource Tile}"
+                            MinHeight="34" MinWidth="72" Padding="2" Margin="0,4,0,0" Content="Tắt" Background="{StaticResource CardHi}"
+                            Checked="Gyro_Changed" Unchecked="Gyro_Changed"/>
             </Grid>
           </Border>
 
@@ -172,10 +178,11 @@
 
           <UniformGrid Columns="2" Margin="-3,0,-3,0">
             <Button x:Name="PadRestoreBtn" Style="{StaticResource Chip}" Content="Khôi phục gốc" Click="PadRestore_Click"/>
-            <Button x:Name="PadSaveBtn" Style="{StaticResource Chip}" Content="Lưu vào tay cầm" Click="PadSave_Click"/>
+            <Button x:Name="PadSaveBtn" Style="{StaticResource Chip}" Content="Lưu vào tay cầm" Click="PadSave_Click"
+                    ToolTip="Chưa lưu vào tay cầm thì thay đổi mất khi tắt máy."/>
           </UniformGrid>
           <TextBlock x:Name="PadNote" Foreground="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Margin="4,4,4,0"
-                     Text="Chưa lưu vào tay cầm thì thay đổi mất khi tắt máy."/>
+                     Text="" Visibility="Collapsed"/>
          </StackPanel>
         </StackPanel>
       </ScrollViewer>

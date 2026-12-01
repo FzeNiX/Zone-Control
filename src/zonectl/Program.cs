@@ -226,6 +226,17 @@ internal static class Program
                 return 0;
             }
 
+            case "xinput":
+            {
+                // Diagnostic: XInput slots visible to THIS process (zonectl is not on the HidHide allow-list).
+                for (uint i = 0; i < 4; i++)
+                {
+                    uint rc = XInputGetState(i, out var st);
+                    Console.WriteLine(rc == 0 ? $"slot {i}: connected (buttons 0x{st.Buttons:X4} LT {st.LT} RT {st.RT})" : $"slot {i}: -");
+                }
+                return 0;
+            }
+
             case "svc" when sub is "get" or "status":
             {
                 if (!ServiceClient.IsRunning()) { Console.WriteLine("ZoneService: not running"); return 1; }
@@ -354,6 +365,12 @@ internal static class Program
                 throw new UsageException("hid list|info|deadzone|trigger|vibration|led|colors|curve|save");
         }
     }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct XState { public uint Packet; public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
+
+    [System.Runtime.InteropServices.DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
+    private static extern uint XInputGetState(uint index, out XState state);
 
     /// <summary>ZoneService is used for TDP when it is running, unless --direct is given.</summary>
     private static bool UseService(string[] a) => !a.Contains("--direct") && ServiceClient.IsRunning();

@@ -7,7 +7,7 @@ using ZoneCore.Power;
 namespace ZoneCore.Ipc;
 
 /// <summary>One request per pipe connection, one JSON line each way.</summary>
-public sealed record ServiceRequest(string Cmd, double? Watts = null, string? FanMode = null, int? FanDuty = null);
+public sealed record ServiceRequest(string Cmd, double? Watts = null, string? FanMode = null, int? FanDuty = null, int? Pid = null);
 
 public sealed record ServiceResponse(bool Ok, string? Error = null, TdpReading? Tdp = null, double? DesiredTdp = null,
     bool Enforce = false, string? Version = null, FanReading? Fan = null, string? FanError = null,
@@ -20,6 +20,8 @@ public sealed record ServiceResponse(bool Ok, string? Error = null, TdpReading? 
 ///   tdp.clear             → stop managing TDP and put back the value from before the service first changed it
 ///   fan.get               → fan reading + mode
 ///   fan.set {FanMode: auto|fixed|curve, FanDuty?}  → fan control (auto = EC's own curve)
+///   pad.hide {Pid}        → hide the physical gamepad from every process except Pid (HidHide); undone when Pid exits
+///   pad.show              → make it visible again
 /// </summary>
 public static class ServiceClient
 {
@@ -36,7 +38,10 @@ public static class ServiceClient
         pipe.Write(bytes, 0, bytes.Length);
         pipe.Flush();
         using var reader = new StreamReader(pipe, Encoding.UTF8);
-        var resp = reader.ReadLine() ?? throw new ZoneException("ZoneService closed the connection.");
+        // Never wait forever: a stuck service must not freeze the panel.
+        var readTask = reader.ReadLineAsync();
+        if (!readTask.Wait(15000)) { pipe.Dispose(); throw new ZoneException("ZoneService did not answer within 15 s."); }
+        var resp = readTask.Result ?? throw new ZoneException("ZoneService closed the connection.");
         return JsonSerializer.Deserialize<ServiceResponse>(resp, Json) ?? throw new ZoneException("Bad response from ZoneService.");
     }
 

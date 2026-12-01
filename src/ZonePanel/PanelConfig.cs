@@ -28,6 +28,22 @@ public sealed class PanelConfig
     public bool Use24hClock { get; set; } = true;
     /// <summary>"auto" (Windows display language), "vi" or "en".</summary>
     public string Language { get; set; } = "auto";
+    /// <summary>Gyro aim: virtual pad + gyro on the right stick while L2 is held.</summary>
+    public Gyro.GyroSettings Gyro { get; set; } = new();
+
+    private static readonly JsonSerializerOptions WriteOpts = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    /// <summary>Writes the current settings back (used when a toggle in the panel changes a persisted option).</summary>
+    public void Save()
+    {
+        try
+        {
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, WriteOpts));
+            File.Move(tmp, FilePath, overwrite: true);
+        }
+        catch (Exception) { /* read-only install dir */ }
+    }
 
     public static string FilePath => Path.Combine(AppContext.BaseDirectory, "zonepanel.json");
 

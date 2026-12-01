@@ -93,6 +93,7 @@ public partial class MainWindow : Window
         catch (Exception e) { Status(L("Không cài được hook phím ZOTAC: ") + e.Message); }
 
         _ = _radios.InitAsync();
+        InitGyro();
         UpdateTdpAvailability();
     }
 
@@ -245,6 +246,68 @@ public partial class MainWindow : Window
         }
     }
 
+    // ───────────────────────── gyro aim ─────────────────────────
+
+    private Gyro.GyroAim? _gyro;
+
+    /// <summary>Starts gyro aim at panel start when it was left on.</summary>
+    private void InitGyro()
+    {
+        _suppress = true;
+        GyroBtn.IsChecked = _cfg.Gyro.Enabled;
+        GyroBtn.Content = L(_cfg.Gyro.Enabled ? "Bật" : "Tắt");
+        _suppress = false;
+        if (_cfg.Gyro.Enabled) _ = Guard(() => SetGyro(true));
+    }
+
+    private async Task SetGyro(bool on)
+    {
+        if (on)
+        {
+            _gyro ??= new Gyro.GyroAim(_cfg.Gyro, msg => Dispatcher.BeginInvoke(() => Status(msg)));
+            await Task.Run(_gyro.Start);
+        }
+        else if (_gyro != null)
+        {
+            await Task.Run(_gyro.Stop);
+        }
+        GyroText.Text = on ? L("giữ {0} để ngắm bằng gyro", _cfg.Gyro.Activation == "LT" ? "L2" : _cfg.Gyro.Activation) : L("giữ L2 để ngắm bằng gyro");
+    }
+
+    private void Gyro_Changed(object sender, RoutedEventArgs e)
+    {
+        if (GyroBtn == null) return;
+        bool on = GyroBtn.IsChecked == true;
+        GyroBtn.Content = L(on ? "Bật" : "Tắt");
+        if (_suppress) return;
+        _cfg.Gyro.Enabled = on;
+        _cfg.Save();
+        _ = Guard(async () =>
+        {
+            try { await SetGyro(on); }
+            catch
+            {
+                _suppress = true; GyroBtn.IsChecked = false; GyroBtn.Content = L("Tắt"); _suppress = false;
+                _cfg.Gyro.Enabled = false; _cfg.Save();
+                throw;
+            }
+        });
+    }
+
+    /// <summary>Headless check over SSH: runs gyro aim for <paramref name="seconds"/>, printing stats every second.</summary>
+    public static int GyroTest(PanelConfig cfg, int seconds)
+    {
+        var g = new Gyro.GyroAim(cfg.Gyro, Console.WriteLine);
+        try
+        {
+            g.Start();
+            for (int i = 0; i < seconds; i++) { Thread.Sleep(1000); Console.WriteLine(g.Stats()); }
+            return 0;
+        }
+        catch (Exception e) { Console.WriteLine("error: " + e.Message); return 1; }
+        finally { g.Stop(); }
+    }
+
     private void PadChange(Control c, Func<Task> apply)
     {
         if (_suppress || !_padReady) return;
@@ -259,6 +322,7 @@ public partial class MainWindow : Window
         catch (Exception e)
         {
             PadNote.Text = L("Không đọc được tay cầm: ") + e.Message;
+            PadNote.Visibility = Visibility.Visible;
             return;
         }
         _suppress = true;
@@ -732,6 +796,7 @@ public partial class MainWindow : Window
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _hook?.Dispose();
+        _gyro?.Dispose();
         _hw.Dispose();
     }
 

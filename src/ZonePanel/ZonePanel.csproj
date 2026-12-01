@@ -22,9 +22,10 @@
 
   <!-- RyzenAdj native files next to the exe (see tools/fetch-ryzenadj.ps1). -->
   <ItemGroup>
-    <None Include="..\..\native\ryzenadj\*.dll;..\..\native\ryzenadj\*.sys;..\..\native\ryzenadj\LICENSE*"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-          Link="%(Filename)%(Extension)" Visible="false" />
+    <None Include="..\..\native\ryzenadj\*.dll;..\..\native\ryzenadj\*.sys;..\..\native\ryzenadj\LICENSE*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
   </ItemGroup>
 
 </Project>

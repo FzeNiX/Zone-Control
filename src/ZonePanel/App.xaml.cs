@@ -33,6 +33,17 @@ public partial class App : Application
         var config = PanelConfig.Load();
         Loc.Init(args.IndexOf("--lang") is int li && li >= 0 && li + 1 < args.Count ? args[li + 1] : config.Language);
 
+        int gi = args.IndexOf("--gyro-test");
+        if (gi >= 0)
+        {
+            int secs = gi + 1 < args.Count && int.TryParse(args[gi + 1], out var n) ? n : 10;
+            if (args.Contains("--always")) config.Gyro.Activation = "always";
+            int rc = ZonePanel.MainWindow.GyroTest(config, secs);
+            Console.Out.Flush();
+            Shutdown(rc);
+            return;
+        }
+
         int si = args.IndexOf("--snapshot");
         if (si >= 0 && si + 1 < e.Args.Length)
         {
