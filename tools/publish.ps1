@@ -17,6 +17,7 @@ foreach ($p in @(@("zonectl", "zonectl"), @("ZonePanel", "zonepanel"), @("ZoneSe
     Remove-Item (Join-Path $out "*.json") -Include zonepanel.json, profiles.json -ErrorAction SilentlyContinue
 }
 Copy-Item (Join-Path $PSScriptRoot "install.ps1"), (Join-Path $PSScriptRoot "uninstall-service.ps1") $dist
+Copy-Item (Join-Path $root "LICENSE"), (Join-Path $root "README.md") $dist
 $commit = (git -C $root rev-parse --short HEAD) 2>$null
 "ZoneControl build $commit $(Get-Date -Format s)" | Set-Content -Encoding utf8 (Join-Path $dist "VERSION.txt")
 

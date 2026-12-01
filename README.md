@@ -182,4 +182,5 @@ Protocol constants were learned by studying how the stock software talks to the 
 
 ## License
 
-To be decided by the author before the first public release.
+[MIT](LICENSE). Third-party components keep their own licenses (see above); binaries built with `publish.ps1`
+include RyzenAdj's and the PawnIO modules' license texts next to the files they cover.
