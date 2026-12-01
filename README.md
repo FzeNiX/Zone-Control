@@ -40,6 +40,10 @@ English and Vietnamese UI.
 - **Stats overlay** — TDP and real package power, CPU temperature, fan rpm, battery % and W, clock.
 - **Safe changes** — every write remembers the original value first; *Restore original* puts it back.
 
+**Shows above the Xbox full-screen experience.** The service starts the panel with the UIAccess token flag and the
+panel creates its windows topmost from the start, so they sit in Windows' UIAccess z-band (like the on-screen keyboard)
+instead of the normal desktop band — no code-signing certificate needed.
+
 **Service** (`ZoneControlService`, runs as SYSTEM) keeps the chosen TDP applied (after sleep and if something else
 changes it), runs the fan curve, and hides the physical pad for gyro aim — so the panel itself never needs admin rights.
 

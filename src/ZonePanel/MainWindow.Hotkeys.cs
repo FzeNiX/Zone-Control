@@ -75,7 +75,7 @@ public partial class MainWindow
 
     private async Task RunHotkey(string action)
     {
-        if (IsVisible) return; // the open panel uses the same buttons for navigation
+        if (PanelVisible) return; // the open panel uses the same buttons for navigation
         try
         {
             var h = _cfg.Hotkeys;

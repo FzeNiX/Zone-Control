@@ -18,6 +18,12 @@ internal sealed class PanelLauncher : IDisposable
         public bool Enabled { get; set; } = true;
         public string Path { get; set; } = @"C:\Tools\zonepanel\zonepanel.exe";
         public string Arguments { get; set; } = "--hidden";
+        /// <summary>
+        /// Start the panel with the UIAccess token flag so its topmost windows live in the UIAccess z-band, above the
+        /// Xbox full-screen experience (like the on-screen keyboard). Only a TCB-privileged caller (this SYSTEM service)
+        /// can set the flag, so no code-signing certificate is needed.
+        /// </summary>
+        public bool UiAccess { get; set; } = true;
     }
 
     private readonly object _gate = new();
@@ -73,8 +79,8 @@ internal sealed class PanelLauncher : IDisposable
                 try
                 {
                     _lastLaunch = DateTime.UtcNow;
-                    int pid = LaunchAsUser(userToken, _s.Path, _s.Arguments);
-                    Log.Write($"panel started in session {sid} (pid {pid}, {why})");
+                    int pid = LaunchAsUser(userToken, _s.Path, _s.Arguments, _s.UiAccess);
+                    Log.Write($"panel started in session {sid} (pid {pid}, uiAccess={_s.UiAccess}, {why})");
                 }
                 finally { CloseHandle(userToken); }
             }
@@ -82,10 +88,16 @@ internal sealed class PanelLauncher : IDisposable
         }
     }
 
-    private static int LaunchAsUser(IntPtr userToken, string exe, string args)
+    private static int LaunchAsUser(IntPtr userToken, string exe, string args, bool uiAccess)
     {
         if (!DuplicateTokenEx(userToken, 0x02000000 /*MAXIMUM_ALLOWED*/, IntPtr.Zero, 2 /*SecurityImpersonation*/, 1 /*TokenPrimary*/, out var primary))
             throw new InvalidOperationException($"DuplicateTokenEx failed ({Marshal.GetLastWin32Error()})");
+        if (uiAccess)
+        {
+            int one = 1;
+            if (!SetTokenInformation(primary, 26 /*TokenUIAccess*/, ref one, sizeof(int)))
+                Log.Write($"TokenUIAccess not set ({Marshal.GetLastWin32Error()}); starting without it");
+        }
         IntPtr env = IntPtr.Zero;
         try
         {
@@ -131,4 +143,6 @@ internal sealed class PanelLauncher : IDisposable
     private static extern bool CreateProcessAsUser(IntPtr token, string? app, string cmd, IntPtr pa, IntPtr ta, bool inherit,
         uint flags, IntPtr env, string? dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool SetTokenInformation(IntPtr token, int infoClass, ref int info, int length);
 }

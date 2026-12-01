@@ -68,24 +68,64 @@ public partial class MainWindow : Window
         _pad.Tick += (_, _) => PollGamepad();
         _radios.Changed += () => Dispatcher.BeginInvoke(UpdateRadios);
 
-        PreviewKeyDown += OnPreviewKeyDown;
-        Deactivated += (_, _) =>
-        {
-            if (_cfg.HideOnDeactivate && DateTime.UtcNow > _ignoreDeactivateUntil) HidePanel();
-        };
+        RootHost.PreviewKeyDown += OnPreviewKeyDown;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
     }
 
     // ───────────────────────── window placement ─────────────────────────
 
-    /// <summary>Creates the HWND without showing it, installs the hook and starts radio discovery.</summary>
+    private HwndSource? _host;
+
+    /// <summary>True while the panel window is on screen.</summary>
+    private bool PanelVisible => _hwnd != IntPtr.Zero && Win32.IsWindowVisible(_hwnd);
+
+    /// <summary>
+    /// The panel is not shown through WPF's Window: its content is moved into an HwndSource created with WS_EX_TOPMOST
+    /// from the start. Windows puts a window into a z-band when it is created; for a process started with the UIAccess
+    /// token flag (ZoneService does that), a window born topmost lands in the UIAccess band (2), above normal
+    /// full-screen apps such as the Xbox full-screen experience. WPF's Window creates the HWND first and makes it
+    /// topmost afterwards, which leaves it in the desktop band (1) — measured on the ZONE.
+    /// </summary>
+    private void CreateHost()
+    {
+        const int WS_POPUP = unchecked((int)0x80000000), WS_CLIPCHILDREN = 0x02000000;
+        const int WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80;
+        var p = new HwndSourceParameters("ZonePanel")
+        {
+            WindowStyle = WS_POPUP | WS_CLIPCHILDREN,
+            ExtendedWindowStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            PositionX = 0, PositionY = 0, Width = 400, Height = 800,
+        };
+        var content = (UIElement)Content;
+        Content = null;
+        _host = new HwndSource(p) { RootVisual = content };
+        _host.CompositionTarget.BackgroundColor = ((SolidColorBrush)FindResource("Bg")).Color;
+        _host.AddHook(HostProc);
+        _hwnd = _host.Handle;
+    }
+
+    private IntPtr HostProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_ACTIVATE = 0x0006, WM_DPICHANGED = 0x02E0;
+        if (msg == WM_ACTIVATE && (wParam.ToInt64() & 0xFFFF) == 0) // WA_INACTIVE: clicked/tapped elsewhere
+        {
+            if (_cfg.HideOnDeactivate && DateTime.UtcNow > _ignoreDeactivateUntil) Dispatcher.BeginInvoke(HidePanel);
+        }
+        else if (msg == WM_DPICHANGED)
+        {
+            Dispatcher.BeginInvoke(() => { UpdateScale(); if (PanelVisible) Position(); });
+        }
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Creates the panel window without showing it, installs the hook and starts the background parts.</summary>
     public void InitHidden()
     {
-        var helper = new WindowInteropHelper(this);
-        _hwnd = helper.EnsureHandle();
-        Win32.MakeToolWindow(_hwnd);
+        CreateHost();
         UpdateScale();
+        Win32.GetWindowBand(_hwnd, out var myBand);
+        PanelLog.Write($"uiAccess={Win32.HasUiAccess()} panel band={myBand} (2 = above full-screen apps)");
 
         try
         {
@@ -113,23 +153,16 @@ public partial class MainWindow : Window
 
     private void UpdateScale()
     {
-        var dpi = VisualTreeHelper.GetDpi(this);
+        var dpi = VisualTreeHelper.GetDpi(RootHost);
         double s = _cfg.UiScale / dpi.DpiScaleX;
         RootScale.ScaleX = s;
         RootScale.ScaleY = s;
     }
 
-    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
-    {
-        base.OnDpiChanged(oldDpi, newDpi);
-        UpdateScale();
-        if (IsVisible) Position();
-    }
-
     private void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
     {
         UpdateScale();
-        if (IsVisible) Position();
+        if (PanelVisible) Position();
     });
 
     /// <summary>Docks the window to the screen edge, sized in physical pixels.</summary>
@@ -144,19 +177,27 @@ public partial class MainWindow : Window
 
     // ───────────────────────── show / hide ─────────────────────────
 
+    /// <summary>Logs the z-bands of the Xbox full-screen experience's windows (to see what could cover the panel).</summary>
+    private static void LogShellBands(string when)
+    {
+        foreach (var n in new[] { "XboxPcAppFT", "XboxPcApp", "ShellHost", "GameBar" })
+            PanelLog.Write($"{when}: {n}: {Win32.BandsOf(n)}");
+    }
+
     public void TogglePanel()
     {
-        if (IsVisible) HidePanel(); else ShowPanel();
+        if (PanelVisible) HidePanel(); else ShowPanel();
     }
 
     public void ShowPanel()
     {
         _ignoreDeactivateUntil = DateTime.UtcNow.AddMilliseconds(400);
         Position();
-        if (!IsVisible) Show();
+        if (!PanelVisible) Win32.ShowWindow(_hwnd, 5 /*SW_SHOW*/);
         Position();
+        if (Win32.GetWindowBand(_hwnd, out var band)) PanelLog.Write($"show: panel band={band}");
+        LogShellBands("show");
         Win32.ForceForeground(_hwnd);
-        Activate();
         UpdateClock();
         _ = Refresh(full: true);
         if (TabPad.IsChecked == true) _ = RefreshPad();
@@ -170,7 +211,7 @@ public partial class MainWindow : Window
     {
         _tick.Stop();
         _pad.Stop();
-        Hide();
+        Win32.ShowWindow(_hwnd, 0 /*SW_HIDE*/);
     }
 
     private void FocusFirst()
@@ -191,9 +232,9 @@ public partial class MainWindow : Window
         // The map tab is taller than the screen and has no sliders, so it may scroll by touch; others must not
         // (panning would steal the touch from slider thumbs).
         Scroller.PanningMode = sender == TabMap ? PanningMode.VerticalOnly : PanningMode.None;
-        if (sender == TabMap && IsVisible) _ = LoadMapping();
+        if (sender == TabMap && PanelVisible) _ = LoadMapping();
         Scroller.ScrollToTop();
-        if (sender == TabPad && IsVisible) _ = RefreshPad();
+        if (sender == TabPad && PanelVisible) _ = RefreshPad();
     }
 
     /// <summary>LB/RB (or PageUp/PageDown): cycle tabs and focus the first item.</summary>
@@ -972,6 +1013,7 @@ public partial class MainWindow : Window
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _hook?.Dispose();
+        _host?.Dispose();
         StopHotkeys();
         StopDials();
         _gyro?.Dispose();
