@@ -123,7 +123,7 @@ again after editing):
 |---|---|
 | `width`, `uiScale` | panel width in layout units and its own scale (physical width = width × uiScale; default 460 × 1.76) |
 | `language` | `auto`, `en`, `vi` |
-| `theme` | `dark` (default) or `oled` (true-black background for the OLED screen); also switchable on the Basic tab |
+| `theme` | `dark` (default) or `oled` (true-black background for the OLED screen); also the OLED toggle next to the battery |
 | `tdpMin`, `tdpMax`, `tdpPresets` | TDP range and preset buttons (hard limit 8–30 W) |
 | `captureZotacKey` | swallow the ZOTAC button's key so other apps do not also react |
 | `gyro` | `enabled`, `activation` (LT/RT/LB/RB/always), `fullScaleDps`, `verticalRatio`, `antiDeadzone`, `yawAxis`, `invertX`, `invertY` |

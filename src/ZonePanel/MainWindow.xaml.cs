@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         _cfg = cfg;
         InitializeComponent();
         Loc.Apply(Root);
-        (Theme.Current == Theme.Oled ? ThemeOled : ThemeDark).IsChecked = true;
+        OledBtn.IsChecked = Theme.Current == Theme.Oled;
         Theme.Changed += () => { if (_host != null) _host.CompositionTarget.BackgroundColor = Theme.ColorOf("Bg"); };
 
         TdpSlider.Minimum = cfg.TdpMin;
@@ -887,10 +887,9 @@ public partial class MainWindow : Window
 
     private void Exit_Click(object sender, RoutedEventArgs e) => App.QuitByUser();
 
-    private void Theme_Checked(object sender, RoutedEventArgs e)
+    private void Oled_Click(object sender, RoutedEventArgs e)
     {
-        var name = sender == ThemeOled ? Theme.Oled : Theme.Dark;
-        if (name == Theme.Current) return; // initial check from the constructor
+        var name = OledBtn.IsChecked == true ? Theme.Oled : Theme.Dark;
         Theme.Apply(name);
         _cfg.Theme = name;
         _cfg.Save();

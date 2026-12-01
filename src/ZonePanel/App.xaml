@@ -15,6 +15,7 @@
     <SolidColorBrush x:Key="ScrollThumbBg" Color="#4A505C"/>
     <SolidColorBrush x:Key="ScrollThumbHi" Color="#6A717F"/>
     <SolidColorBrush x:Key="ScrollTrack" Color="#22252C"/>
+    <SolidColorBrush x:Key="CardEdge" Color="Transparent"/>
     <!-- Colours are DynamicResource so Theme.Apply can swap the palette (dark / OLED) at runtime. -->
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
@@ -44,7 +45,7 @@
       <Setter Property="Padding" Value="14,10"/>
       <Setter Property="Margin" Value="0,0,0,7"/>
       <Setter Property="BorderThickness" Value="2"/>
-      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource CardEdge}"/>
       <Style.Triggers>
         <Trigger Property="IsKeyboardFocusWithin" Value="True">
           <Setter Property="BorderBrush" Value="{DynamicResource FocusRing}"/>
@@ -57,7 +58,7 @@
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="Background" Value="{DynamicResource Card}"/>
-      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource CardEdge}"/>
       <Setter Property="Margin" Value="4"/>
       <Setter Property="MinHeight" Value="64"/>
       <Setter Property="Padding" Value="6"/>
@@ -72,6 +73,7 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="b" Property="Background" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/>
               </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="b" Property="Opacity" Value="0.92"/>
@@ -104,7 +106,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="Transparent"
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource CardEdge}"
                     BorderThickness="2" CornerRadius="8" Padding="8,4">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
             </Border>

@@ -18,6 +18,13 @@
           <TextBlock x:Name="DateText" Text="" Foreground="{DynamicResource Sub}" FontSize="14"/>
         </StackPanel>
         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+          <ToggleButton x:Name="OledBtn" Style="{StaticResource Tile}" MinHeight="0" Height="38" Padding="10,0" Margin="0,0,14,0"
+                        Click="Oled_Click" ToolTip="Nền đen tuyệt đối cho màn OLED">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE708;" FontSize="15" Margin="0,0,6,0"/>
+              <TextBlock Text="OLED" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
+          </ToggleButton>
           <TextBlock x:Name="ChargeIcon" Style="{StaticResource Icon}" Text="&#xE945;" Margin="0,0,6,0" Visibility="Collapsed"/>
           <TextBlock x:Name="BatteryText" Text="--%" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </StackPanel>
@@ -95,17 +102,6 @@
                 <Button x:Name="GameDelBtn" Style="{StaticResource Chip}" Content="Xoá hồ sơ" Click="GameDelete_Click"/>
               </UniformGrid>
             </StackPanel>
-          </Border>
-
-          <Border Style="{StaticResource CardBorder}">
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-              <TextBlock Text="Giao diện" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <UniformGrid Grid.Column="1" Columns="2" Margin="0,-4,-4,-4">
-                <RadioButton x:Name="ThemeDark" Style="{StaticResource Seg}" GroupName="theme" Content="Tối" MinHeight="38" Checked="Theme_Checked"/>
-                <RadioButton x:Name="ThemeOled" Style="{StaticResource Seg}" GroupName="theme" Content="OLED" MinHeight="38" Checked="Theme_Checked"/>
-              </UniformGrid>
-            </Grid>
           </Border>
 
           <Button x:Name="ExitBtn" Style="{StaticResource Chip}" Content="Thoát panel" Click="Exit_Click" Margin="-3,8,-3,0"/>
