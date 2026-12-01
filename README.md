@@ -91,6 +91,7 @@ Chọn tay: biến môi trường `ZONE_TDP_BACKEND=pawnio|ryzenadj|auto`.
 Đã thử trên máy: đọc khớp libryzenadj (15/18/16 W, bảng 0x4C0009); đặt 12 W qua PawnIO → libryzenadj đọc 12/12/12;
 13/20/15 riêng lẻ; khôi phục; ZoneService đặt/giữ/thôi giữ TDP qua PawnIO. Từ đây WinRing0 + inpoutx64 không còn được
 nạp (trừ khi phải lùi về libryzenadj). `zonectl tdp get --direct` in tên backend.
+Trên máy đã xoá đăng ký driver `inpoutx64` (đang để AUTO_START) và WinRing0 không còn; chỉ còn PawnIO.
 
 ## ZoneService (GĐ3)
 
