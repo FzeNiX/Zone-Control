@@ -3,5 +3,5 @@ obj/
 *.user
 .vs/
 reference/
-native/
+/native/
 artifacts/
