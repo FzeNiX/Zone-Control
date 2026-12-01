@@ -193,7 +193,8 @@ Giá trị ngoài phạm vi (5 W, 29 W không --force, 35 W, EPP 200) bị từ 
 - **GĐ2 (lõi, CLI, tab Tay cầm xong; chưa có map nút/profile/đường cong trong panel):** cài đặt firmware qua HID (gamepad/dial VID 0x1EE9 PID 0x1590; thiết bị phụ VID 0x2E2C PID 0x8008):
   RGB Spectra, deadzone, độ nhạy, rung, profile. Khi thử phải dừng `ZotacHandheldDatabaseService` để tránh tranh HID.
 - **GĐ3 (đang làm):** service riêng (SYSTEM, IPC named pipe). Xong: giữ TDP (áp lại lúc khởi động/sau sleep/khi bị đổi),
-  panel đổi TDP không cần admin. Còn: cài service trên máy, áp lại cài đặt tay cầm, profile theo game, rồi tắt
+  panel đổi TDP không cần admin. Đã cài trên máy 2026-12-01 (`ZoneControlService`, Automatic, LocalSystem,
+  tự khởi động lại khi lỗi). Còn: áp lại cài đặt tay cầm, profile theo game, rồi tắt
   `ZotacHandheldDatabaseService` (cần thay phần quạt/chế độ tay cầm trước — GĐ4).
 - **GĐ4 (khó):** quạt qua EC (port 0x4E/0x4F, ctrl 0x44A, duty 0x44B, tốc độ 0x476/0x477) bằng PawnIO thay WinRing0;
   map chuột/bàn phím; calibration/cập nhật firmware.
