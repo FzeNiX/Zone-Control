@@ -32,6 +32,8 @@ public sealed class PanelConfig
     public Gyro.GyroSettings Gyro { get; set; } = new();
     /// <summary>Controller shortcuts and the stats overlay.</summary>
     public HotkeySettings Hotkeys { get; set; } = new();
+    /// <summary>What the two dials under the sticks do.</summary>
+    public DialSettings Dials { get; set; } = new();
 
     private static readonly JsonSerializerOptions WriteOpts = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 

@@ -157,6 +157,13 @@ Overlay (ô "Overlay" ở tab Cơ bản hoặc View+X): một dòng góc trái t
 giờ; chưa có FPS (cần PresentMon/ETW). Cấu hình `zonepanel.json` → `hotkeys`: `enabled`, `modifier` (back/start/guide/
 ls/rs), `tdpStep`, `brightnessStep`, `volumeStep`, `overlayOnStart`. Thử không màn hình: `zonepanel --hotkey-test tdp+ vol-`.
 
+**Hai núm xoay (dial) dưới cần analog:** báo qua HID `mi_01&col01` (usage 1/5), input report 3 — byte dữ liệu 2:
+bit 0/1 = dial phải lên/xuống, bit 3/4 = dial trái lên/xuống, mỗi nấc một report, **không có sự kiện nhấn**. Windows bỏ
+qua report này (trước đây service ZOTAC xử lý), nên panel đọc ở luồng nền, gộp nấc mỗi 60 ms rồi làm theo chức năng chọn
+ở tab Nút: Sáng / Âm / TDP / RGB / Cuộn chuột / Media (bài sau-trước) / Tắt; mặc định trái = độ sáng, phải = âm lượng
+(`dials` trong `zonepanel.json`: `left`, `right`, `volumeStep`, `brightnessStep`, `invert`). `zonectl hid dials 10`
+in report thô trong 10 s để kiểm tra.
+
 Giới hạn sạc pin: **không làm** — app ZOTAC không có tính năng này và không có địa chỉ EC nào được ghi lại; ghi mò vào EC
 có thể làm hỏng việc sạc.
 

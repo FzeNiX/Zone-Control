@@ -265,6 +265,30 @@ internal static class Program
     private static int RunHid(string[] a, ZoneSettings settings)
     {
         string what = a.Length > 1 ? a[1].ToLowerInvariant() : "info";
+        if (what == "dials")
+        {
+            // Listen to the dials' HID reports for N seconds (mi_01&col01, report 3).
+            int secs = a.Length > 2 ? (int)ParseU(a[2]) : 10;
+            var info = new[] { "vid_1ee9&pid_1590", "vid_1e19&pid_1590" }
+                .SelectMany(v => ZoneCore.Hid.HidDevice.Enumerate(v, "mi_01&col01"))
+                .FirstOrDefault(i => i.UsagePage == 1 && i.Usage == 5) ?? throw new ZoneException("dial interface not found");
+            using var dev = ZoneCore.Hid.HidDevice.Open(info);
+            Console.WriteLine($"listening {secs}s on {info.Path}");
+            var end = DateTime.UtcNow.AddSeconds(secs);
+            int n = 0;
+            while (DateTime.UtcNow < end)
+            {
+                var r = dev.Read(500);
+                if (r == null) continue;
+                n++;
+                string what2 = r.Length >= 4 && r[0] == 3
+                    ? string.Join(" ", new[] { ((r[3] & 1) != 0, "R+"), ((r[3] & 2) != 0, "R-"), ((r[3] & 8) != 0, "L+"), ((r[3] & 16) != 0, "L-") }.Where(t => t.Item1).Select(t => t.Item2))
+                    : "";
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {Convert.ToHexString(r)} {what2}");
+            }
+            Console.WriteLine($"{n} report(s)");
+            return 0;
+        }
         if (what == "list")
         {
             foreach (var i in ZoneCore.Hid.ZoneGamepad.ListInterfaces())

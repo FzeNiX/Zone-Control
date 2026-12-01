@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         TdpPresetGrid.Columns = Math.Max(1, cfg.TdpPresets.Length);
         BuildPadControls();
         BuildMapControls();
+        BuildDialControls();
 
         _tick.Tick += async (_, _) => await OnTick();
         _pad.Tick += (_, _) => PollGamepad();
@@ -97,6 +98,7 @@ public partial class MainWindow : Window
         InitGyro();
         InitProfiles();
         InitHotkeys();
+        InitDials();
         UpdateTdpAvailability();
     }
 
@@ -950,6 +952,7 @@ public partial class MainWindow : Window
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _hook?.Dispose();
         StopHotkeys();
+        StopDials();
         _gyro?.Dispose();
         _hw.Dispose();
     }

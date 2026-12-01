@@ -185,6 +185,19 @@
           </Border>
           <Border Style="{StaticResource CardBorder}">
             <StackPanel>
+              <TextBlock Text="Núm xoay (xoay lên = tăng)" FontWeight="SemiBold" Margin="0,0,0,4"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                <TextBlock Text="Trái" VerticalAlignment="Center" Foreground="{StaticResource Sub}"/>
+                <UniformGrid x:Name="DialLeftGrid" Grid.Column="1" Columns="7"/>
+                <TextBlock Grid.Row="1" Text="Phải" VerticalAlignment="Center" Foreground="{StaticResource Sub}"/>
+                <UniformGrid x:Name="DialRightGrid" Grid.Row="1" Grid.Column="1" Columns="7"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
               <Grid>
                 <TextBlock Text="Gyro aim" FontWeight="SemiBold"/>
                 <TextBlock x:Name="GyroSensText" Text="--" HorizontalAlignment="Right"/>
